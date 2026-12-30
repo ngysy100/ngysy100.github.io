@@ -3,14 +3,20 @@
 var app=document.getElementById("app"),fx=document.getElementById("fx");
 var FRIENDS=[["🦉","波波"],["🐰","綿綿"],["🐻","包包"],["🐱","咪咪"],["🐼","團團"],["🦊","橙橙"]];
 var GAMES=[
- {id:"count",intro:"數一數。撳下啲圖案，逐個數，有幾多個呀？",name:"數一數",ic:"🍎"},
- {id:"more",intro:"邊邊多啲。撳多啲嗰邊啦！",name:"邊邊多啲",ic:"⚖️"},
- {id:"match",intro:"配對數字。邊個數字同啲圖一樣多呀？",name:"配對數字",ic:"🔢"},
- {id:"order",intro:"數字排隊。唔見咗邊個數字呀？",name:"數字排隊",ic:"🚂"},
- {id:"add",intro:"加埋一齊。兩邊加埋有幾多個呀？",name:"加埋一齊",ic:"➕"},
- {id:"shape",intro:"形狀顏色。數一數有幾多個呀？",name:"形狀顏色",ic:"🔴"},
- {id:"glance",intro:"一眼睇數量。唔使逐個數，一眼睇有幾多呀？",name:"一眼睇數量",ic:"🎲"}];
-var ITEMS=["🍎","🍌","🍓","🐶","🐱","🐰","⭐","🎈","🍬","🌸","🚗","⚽"];
+ {id:"count",intro:"數一數呀，撳住啲圖逐個數，睇下有幾多個啦",name:"數一數",ic:"🍎"},
+ {id:"more",intro:"邊邊多啲呀，撳多啲嗰邊啦",name:"邊邊多啲",ic:"⚖️"},
+ {id:"match",intro:"配對數字呀，邊個數字同啲圖一樣多呢",name:"配對數字",ic:"🔢"},
+ {id:"order",intro:"數字排隊呀，唔見咗邊個數字呢",name:"數字排隊",ic:"🚂"},
+ {id:"add",intro:"加埋一齊呀，兩邊加埋有幾多個啦",name:"加埋一齊",ic:"➕"},
+ {id:"shape",intro:"形狀顏色呀，數下有幾多個啦",name:"形狀顏色",ic:"🔴"},
+ {id:"glance",intro:"一眼睇數量呀，唔使逐個數嘅，睇下有幾多啦",name:"一眼睇數量",ic:"🎲"}];
+var ITEMS=["🍎","🍌","🍓","🐶","🐱","🐰","⭐","🎈","🍬","🌸","🚗","⚽","🍇","🍊","🦋","🐠","🍦","🎁","🌻","🐥","🍩","🚀"];
+var WELCOME=["妹妹你好呀，今日玩邊個遊戲呀？","嚟啦妹妹，揀個遊戲一齊玩啦","妹妹，準備好未呀，揀個嚟玩啦","你好呀，揀你鍾意嗰個啦"];
+var PRAISE=["好叻呀，答啱啦！","叻女喎，又答啱啦","啱啦，數得好準喎","好犀利呀妹妹","答啱啦，好專心喎","叻叻，難唔到你㗎","好叻呀，拍下手啦"];
+var CHEER=["唔緊要，慢慢嚟啦","加油呀，你得㗎","唔使急，睇清楚啲啦","差少少咋，再試下啦","慢慢數啦，我陪住你","唔緊要㗎，試多一次啦"];
+var QPHRASE={count:["數下有幾多個呀，撳住佢哋數啦","嚟逐個數下，有幾多個呢","睇下有幾多個呀，慢慢數啦"],more:["邊邊多啲呀，撳嗰邊啦","邊一邊多啲呢","睇下邊邊多啲啦"],match:["邊個數字同啲圖一樣多呀","數下啲圖，揀啱嗰個數字啦","有幾多個圖呀，揀嗰個數字啦"],order:["唔見咗邊個數字呀","邊個數字唔見咗呢","排隊少咗邊個呀"],add:["加埋有幾多個呀","兩邊加埋總共有幾多呢","一齊數下，加埋有幾多啦"],glance:["一眼睇有幾多個呀","唔使逐個數，有幾多呢","睇下有幾多個啦"]};
+function pick(a){return a[rnd(a.length)];}
+var lastKeys={};
 var state=load();
 function load(){try{var s=JSON.parse(localStorage.getItem("mathGame")||"null");if(s&&s.games)return s;}catch(e){}
  var g={};for(var i=0;i<GAMES.length;i++)g[GAMES[i].id]={right:0,total:0,times:[],level:1,bar:0,streakWrong:0};
@@ -23,6 +29,9 @@ function esc(s){return String(s);}
 var cur=null,startAt=0,timerId=null,sessionStart=new Date().getTime(),fxCount=0;
 function fmt(sec){var m=Math.floor(sec/60),s=sec%60;return m+"分"+(s<10?"0":"")+s+"秒";}
 var soundOn=false,voiceHK=null;
+var VOICES=[{name:"teacher1",pitch:0.98,rate:0.98},{name:"teacher2",pitch:1.03,rate:1.0},{name:"teacher3",pitch:0.94,rate:0.96},{name:"teacher4",pitch:1.0,rate:0.95}];
+var curVoice=VOICES[1],lastVoiceIdx=-1;
+function newVoice(){var i=rnd(VOICES.length);if(i===lastVoiceIdx)i=(i+1+rnd(VOICES.length-1))%VOICES.length;lastVoiceIdx=i;curVoice=VOICES[i];return curVoice;}
 function pickVoice(){try{if(!window.speechSynthesis)return;var vs=speechSynthesis.getVoices()||[];var best=null,score=-1;
  for(var i=0;i<vs.length;i++){var v=vs[i],n=(v.name||"").toLowerCase(),l=(v.lang||"").toLowerCase(),sc=0;
   if(l==="zh-hk"||l==="yue-hk"||l.indexOf("zh-hk")===0)sc+=10;
@@ -35,7 +44,8 @@ function pickVoice(){try{if(!window.speechSynthesis)return;var vs=speechSynthesi
 try{if(window.speechSynthesis){pickVoice();if(speechSynthesis.onvoiceschanged!==undefined)speechSynthesis.onvoiceschanged=pickVoice;}}catch(e){}
 function speak(t,force){try{if(!window.speechSynthesis)return;if(!soundOn&&!force)return;
  if(!voiceHK)pickVoice();
- var u=new SpeechSynthesisUtterance(t);u.lang="zh-HK";if(voiceHK)u.voice=voiceHK;u.rate=0.88;u.pitch=1.05;
+ var u=new SpeechSynthesisUtterance(t);u.lang="zh-HK";if(voiceHK)u.voice=voiceHK;
+ u.rate=curVoice.rate;u.pitch=curVoice.pitch;u.volume=0.95;
  speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
 function gameIntro(id){for(var i=0;i<GAMES.length;i++)if(GAMES[i].id===id)return GAMES[i].intro;return "";}
 function buddyHTML(say){var f=FRIENDS[Math.min(state.unlocked-1,5)];
@@ -53,7 +63,7 @@ function home(){
  var cards=app.getElementsByClassName("card");
  for(var k=0;k<cards.length;k++)(function(el){el.onclick=function(){startGame(el.getAttribute("data-game"));};})(cards[k]);
  document.getElementById("parentBtn").onclick=parentPage;
- document.getElementById("startBtn").onclick=function(){soundOn=true;var b=document.getElementById("startBtn");if(b)b.innerHTML="🔊 有聲啦，揀遊戲玩啦！";speak("你好呀妹妹！揀個遊戲玩啦！",true);};
+ document.getElementById("startBtn").onclick=function(){soundOn=true;var b=document.getElementById("startBtn");if(b)b.innerHTML="🔊 有聲啦，揀遊戲玩啦！";newVoice();speak(pick(WELCOME),true);};
 }
 function stopTimer(){if(timerId){clearInterval(timerId);timerId=null;}}
 var firstQ=false;function startGame(id){cur=id;sessionStart=new Date().getTime();firstQ=true;nextQ();}
@@ -83,7 +93,9 @@ function bindAnswers(correct){
    else wrong(el);};})(btns[i]);
 }
 function optsFor(ans,max){
- var s=[ans];while(s.length<3){var v=1+rnd(max);if(s.indexOf(v)<0)s.push(v);}
+ var s=[ans],guard=0;
+ while(s.length<3&&guard++<60){var v=ans+(rnd(5)-2);if(v<1||v>Math.max(max,ans+2))v=1+rnd(Math.max(max,ans+2));
+  if(s.indexOf(v)<0)s.push(v);}
  return shuffle(s);
 }
 function itemsHTML(icon,n,clickable){
@@ -98,50 +110,55 @@ function bindCount(icon){
   el.innerHTML=icon+'<span class="n">'+count+'</span>';speak(["","一","二","三","四","五","六","七","八","九","十","十一","十二","十三","十四","十五","十六","十七","十八","十九","二十"][count]||String(count));};})(btns[i]);
 }
 function nextQ(){
- var g=state.games[cur],max=maxNum(g.level),icon=ITEMS[rnd(ITEMS.length)],q="",body="",correct=0,opts=null;
+ newVoice();
+ var g=state.games[cur],max=maxNum(g.level),icon=pick(ITEMS),q="",body="",correct=0,opts=null,key="",tries=0;
+ do{tries++;icon=pick(ITEMS);
  if(cur==="count"){
-   correct=1+rnd(max);q="數一數，有幾多個？撳下佢哋幫手數！";
+   correct=1+rnd(max);q=pick(QPHRASE.count);
    body='<div class="stage">'+itemsHTML(icon,correct,true)+"</div>"+answersHTML(optsFor(correct,max));
  }else if(cur==="more"){
    var a=1+rnd(max),b=1+rnd(max);while(b===a)b=1+rnd(max);
    var icon2=ITEMS[rnd(ITEMS.length)];while(icon2===icon)icon2=ITEMS[rnd(ITEMS.length)];
-   correct=a>b?0:1;q="邊邊多啲？撳多啲嗰邊！";
+   correct=a>b?0:1;q=pick(QPHRASE.more);
    body='<div class="stage"><div class="side"><button class="box" data-v="0">'+itemsHTML(icon,a)+'</button><button class="box" data-v="1">'+itemsHTML(icon2,b)+"</button></div></div>";
  }else if(cur==="match"){
-   correct=1+rnd(max);q="邊個數字同圖一樣多？";
+   correct=1+rnd(max);q=pick(QPHRASE.match);
    body='<div class="stage">'+itemsHTML(icon,correct)+"</div>"+answersHTML(optsFor(correct,max));
  }else if(cur==="order"){
    var start=1+rnd(Math.max(1,max-3));correct=start+2;
-   q="數字排隊，唔見咗邊個？";
+   q=pick(QPHRASE.order);
    body='<div class="stage"><div class="items" style="font-size:40px;font-weight:bold">'+start+" → "+(start+1)+' → ❓ → '+(start+3)+"</div></div>"+answersHTML(optsFor(correct,max+2));
  }else if(cur==="add"){
    var x=1+rnd(Math.min(9,max)),y=1+rnd(Math.min(9,max));correct=x+y;
    var icon3=ITEMS[rnd(ITEMS.length)];
-   q="加埋一齊有幾多個？";
+   q=pick(QPHRASE.add);
    body='<div class="stage"><div class="side"><div class="box">'+itemsHTML(icon,x)+'</div><div style="font-size:40px;align-self:center">➕</div><div class="box">'+itemsHTML(icon3,y)+"</div></div></div>"+answersHTML(optsFor(correct,correct+5));
  }else if(cur==="shape"){
-   var shapes=[["🔴","紅色圓形"],["🔵","藍色圓形"],["🟩","綠色正方形"],["⭐","星星"],["❤️","心心"]];
+   var shapes=[["🔴","紅色圓形"],["🔵","藍色圓形"],["🟢","綠色圓形"],["🟡","黃色圓形"],["🟩","綠色正方形"],["🟦","藍色正方形"],["🟧","橙色正方形"],["⭐","星星"],["❤️","心心"],["💙","藍色心心"],["🔺","紅色三角形"]];
    var target=shapes[rnd(shapes.length)];correct=1+rnd(Math.min(8,max));
    var all=[];for(var i=0;i<correct;i++)all.push(target[0]);
    var others=2+rnd(5);for(var j=0;j<others;j++){var s2=shapes[rnd(shapes.length)];if(s2[0]!==target[0])all.push(s2[0]);}
-   shuffle(all);q="數一數，有幾多個"+target[1]+"？";
+   shuffle(all);q="數下有幾多個"+target[1]+"呀";
    body='<div class="stage"><div class="items">';
    for(var k=0;k<all.length;k++)body+='<span class="item">'+all[k]+"</span>";
    body+="</div></div>"+answersHTML(optsFor(correct,10));
  }else{ /* glance */
    if(g.level===1&&Math.random()<0.6){
-     correct=1+rnd(6);q="一眼睇，骰子有幾多點？";
+     correct=1+rnd(6);q=pick(QPHRASE.glance);
      var pos={1:[[61,61]],2:[[25,25],[97,97]],3:[[25,25],[61,61],[97,97]],4:[[25,25],[97,25],[25,97],[97,97]],5:[[25,25],[97,25],[61,61],[25,97],[97,97]],6:[[25,20],[97,20],[25,61],[97,61],[25,102],[97,102]]};
      body='<div class="stage"><div class="dice">';
-     for(var d=0;d<pos[correct].length;d++)body+='<span class="dot" style="left:'+pos[correct][d][0]+'px;top:'+pos[correct][d][1]+'px"></span>';
+     for(var d=0;d<pos[correct].length;d++)body+='<span class="dot" style="left:'+pos[correct][d][0]+'px;top:'+pos[correct][d][1]+'px;background:'+pick(["#e64980","#1971c2","#2f9e44","#f08c00","#7048e8"])+'"></span>';
      body+="</div></div>"+answersHTML(optsFor(correct,6));
    }else{
-     correct=1+rnd(10);q="一眼睇，十格框有幾多個？";
+     correct=1+rnd(10);q=pick(QPHRASE.glance);
      body='<div class="stage"><div class="ten">';
-     for(var c=0;c<10;c++)body+='<div class="cell">'+(c<correct?"🔵":"")+"</div>";
+     for(var c=0;c<10;c++)body+='<div class="cell">'+(c<correct?pick(["🔵","🔴","🟢","🟡","🟣"]):"")+"</div>";
      body+="</div></div>"+answersHTML(optsFor(correct,10));
    }
  }
+ key=cur+"|"+q+"|"+correct+"|"+body;
+ }while(lastKeys[cur]===key&&tries<8);
+ lastKeys[cur]=key;
  app.innerHTML=header(q)+body+buddyHTML();
  bindHeader(q);
  if(cur==="count")bindCount(icon);
@@ -160,8 +177,7 @@ function right(){
  g.right++;g.total++;g.times.push(Math.round(secs*10)/10);g.streakWrong=0;
  var gain=(secs<=8)?2:1;g.bar=Math.min(6,g.bar+gain);
  state.totalTime+=Math.round(secs);
- var praise=["好叻呀！答啱啦！","叻女！又答啱啦！","好犀利呀！","啱啦！好叻呀！"];
- var praiseText=praise[rnd(praise.length)];
+ var praiseText=pick(PRAISE);
  setSay(praiseText+" 🎉","jump");speak(praiseText);
  effect(false);
  var full=g.bar>=6;
@@ -176,8 +192,7 @@ function right(){
 function wrong(el){
  var g=state.games[cur];g.total++;g.streakWrong++;
  if(g.streakWrong>=3){g.streakWrong=0;if(g.level>1)g.level--;}
- save();var cheer=["唔緊要，再試下，慢慢數。","加油呀，慢慢嚟，你得㗎！","再睇清楚啲，慢慢數啦。"];
- var cheerText=cheer[rnd(cheer.length)];
+ save();var cheerText=pick(CHEER);
  setSay(cheerText+" 💪","shake");speak(cheerText);
  if(el){el.className+=" shake";}
 }
@@ -194,7 +209,7 @@ function effect(big){
 function bigReward(newFriend){
  var f=FRIENDS[Math.min(state.unlocked-1,5)];
  fx.innerHTML='<div class="bigfx">🌈🏆⭐</div><div style="position:absolute;left:0;right:0;top:42%;text-align:center;font-size:30px;font-weight:bold;color:#d6336c">滿分啦！升級！'+(newFriend?"<br>新朋友 "+f[0]+" "+f[1]+" 嚟啦！":"")+"</div>";
- speak(newFriend?("滿分啦！升級！新朋友"+f[1]+"嚟啦！"):"滿分啦！升級！好叻呀！");
+ speak(newFriend?("滿分啦，升級啦！新朋友"+f[1]+"嚟陪你玩啦"):pick(["滿分啦，升級啦，好叻呀","嘩滿分喎，你好犀利呀","升級啦妹妹，好叻呀"]));
  setTimeout(function(){fx.innerHTML="";},2400);
 }
 function parentPage(){
