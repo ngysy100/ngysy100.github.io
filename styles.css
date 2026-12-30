@@ -531,3 +531,40 @@ legend { padding: 0 7px; font-weight: 800; }
   .week-day { min-height: 190px; }
   .modal-card { margin: 4px auto; padding: 16px; }
 }
+
+/* 家姐嘉諾撒學校六天循環 Day 徽章（紫色，與星期日紅色區分） */
+.day-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.day-head .day-number { margin-bottom: 0; }
+.cycle-badge {
+  display: inline-block; padding: 1px 7px; border-radius: 999px;
+  background: #ede7f6; color: #4527a0; border: 1px solid #b39ddb;
+  font-size: 12px; font-weight: 800; line-height: 1.5; white-space: nowrap;
+}
+.week-day-head .cycle-badge { margin-top: 4px; font-size: 13px; }
+@media (max-width: 480px) {
+  .cycle-badge { font-size: 10px; padding: 0 5px; }
+  .day-head { gap: 4px; margin-bottom: 3px; }
+}
+
+/* 家姐 Day 時間表卡（日模式） */
+.timetable-card {
+  border: 2px solid #b39ddb; background: #f7f3ff; border-radius: 14px;
+  padding: 14px 16px; margin: 0 0 18px;
+}
+.timetable-card h4 { margin: 0 0 10px; font-size: 20px; color: #4527a0; }
+.timetable-row {
+  display: flex; gap: 14px; padding: 5px 0; font-size: 17px;
+  border-bottom: 1px solid #e3d9f7;
+}
+.timetable-time { flex: 0 0 118px; font-weight: 700; color: #5e35b1; }
+.timetable-homeroom { color: #555; font-size: 15px; }
+.timetable-afternoon { margin-top: 10px; font-size: 17px; font-weight: 700; }
+.timetable-reminder {
+  margin-top: 10px; padding: 9px 12px; border-radius: 10px;
+  background: #fff3e0; border: 1px solid #ffcc80; font-size: 16px; font-weight: 700;
+}
+@media (max-width: 480px) {
+  .timetable-row { font-size: 15px; gap: 10px; }
+  .timetable-time { flex-basis: 104px; }
+  .timetable-card h4 { font-size: 18px; }
+}

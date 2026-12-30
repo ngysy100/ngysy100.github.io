@@ -17,6 +17,50 @@
     { id: 'brother', name: '細佬' },
     { id: 'littleSister', name: '細妹' }
   ];
+  // 家姐香港嘉諾撒學校 2026-2027 六天循環（Day 1-6），逐格抄自學校校曆表圈數字。
+  // 只有表內日期顯示 Day；假期、考試及特殊活動日無圈，不在此表。
+  var SCHOOL_CYCLE_DAYS = {
+    '2026-09-07': 1, '2026-09-08': 2, '2026-09-09': 3, '2026-09-10': 4,
+    '2026-09-11': 5, '2026-09-14': 6, '2026-09-15': 1, '2026-09-16': 2,
+    '2026-09-17': 3, '2026-09-18': 4, '2026-09-21': 5, '2026-09-22': 6,
+    '2026-09-23': 1, '2026-09-28': 2, '2026-09-29': 3, '2026-09-30': 4,
+    '2026-10-02': 5, '2026-10-05': 6, '2026-10-06': 1, '2026-10-07': 2,
+    '2026-10-08': 3, '2026-10-09': 4, '2026-10-12': 5, '2026-10-13': 6,
+    '2026-10-14': 1, '2026-10-15': 2, '2026-10-16': 3, '2026-10-20': 4,
+    '2026-10-21': 5, '2026-10-22': 6, '2026-10-23': 1, '2026-10-26': 2,
+    '2026-10-27': 3, '2026-10-28': 4, '2026-10-29': 5, '2026-10-30': 6,
+    '2026-11-02': 1, '2026-11-03': 2, '2026-11-04': 3, '2026-11-05': 4,
+    '2026-11-06': 5, '2026-11-09': 6, '2026-11-10': 1, '2026-11-11': 2,
+    '2026-11-18': 3, '2026-11-19': 4, '2026-11-23': 5, '2026-11-24': 6,
+    '2026-11-25': 1, '2026-11-26': 2, '2026-11-27': 3, '2026-11-30': 4,
+    '2026-12-01': 5, '2026-12-02': 6, '2026-12-03': 1, '2026-12-04': 2,
+    '2026-12-07': 3, '2026-12-08': 4, '2026-12-09': 5, '2026-12-10': 6,
+    '2026-12-15': 1, '2026-12-16': 2, '2026-12-17': 3, '2026-12-18': 4,
+    '2027-01-04': 5, '2027-01-05': 6, '2027-01-06': 1, '2027-01-07': 2,
+    '2027-01-08': 3, '2027-01-11': 4, '2027-01-12': 5, '2027-01-13': 6,
+    '2027-01-14': 1, '2027-01-18': 2, '2027-01-19': 3, '2027-01-20': 4,
+    '2027-01-21': 5, '2027-01-22': 6, '2027-01-25': 1, '2027-01-26': 2,
+    '2027-01-27': 3, '2027-01-28': 4, '2027-01-29': 5, '2027-02-01': 6,
+    '2027-02-02': 1, '2027-02-15': 2, '2027-02-16': 3, '2027-02-17': 4,
+    '2027-02-18': 5, '2027-02-19': 6, '2027-02-22': 1, '2027-02-23': 2,
+    '2027-02-24': 3, '2027-02-25': 4, '2027-02-26': 5, '2027-03-01': 6,
+    '2027-03-02': 1, '2027-03-03': 2, '2027-03-17': 3, '2027-03-18': 4,
+    '2027-03-19': 5, '2027-03-22': 6, '2027-04-02': 1, '2027-04-06': 2,
+    '2027-04-07': 3, '2027-04-08': 4, '2027-04-09': 5, '2027-04-12': 6,
+    '2027-04-13': 1, '2027-04-14': 2, '2027-04-15': 3, '2027-04-16': 4,
+    '2027-04-19': 5, '2027-04-20': 6, '2027-04-21': 1, '2027-04-22': 2,
+    '2027-04-23': 3, '2027-04-26': 4, '2027-04-27': 5, '2027-04-28': 6,
+    '2027-04-29': 1, '2027-04-30': 2, '2027-05-03': 3, '2027-05-04': 4,
+    '2027-05-05': 5, '2027-05-06': 6, '2027-05-10': 1, '2027-05-11': 2,
+    '2027-05-12': 3, '2027-05-14': 4, '2027-05-17': 5, '2027-05-18': 6,
+    '2027-05-19': 1, '2027-05-20': 2, '2027-05-24': 3, '2027-05-25': 4,
+    '2027-05-26': 5, '2027-05-27': 6, '2027-05-28': 1, '2027-05-31': 2,
+    '2027-06-01': 3, '2027-06-02': 4, '2027-06-10': 5, '2027-06-11': 6,
+    '2027-06-14': 1, '2027-06-15': 2, '2027-06-16': 3, '2027-06-17': 4,
+    '2027-06-18': 5, '2027-06-21': 6, '2027-06-22': 1, '2027-06-23': 2,
+    '2027-06-24': 3
+  };
+
   var WEEKDAY_CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
   var WEEKDAY_NAMES = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
@@ -65,6 +109,7 @@
     dayEvents: $('dayEvents'),
     dayViewTitle: $('dayViewTitle'),
     dayViewEvents: $('dayViewEvents'),
+    schoolTimetable: $('schoolTimetable'),
     listTitle: $('listTitle'),
     listEvents: $('listEvents'),
     modal: $('eventModal'),
@@ -96,6 +141,69 @@
 
   function dateKey(date) {
     return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+  }
+
+
+  function cycleDayForKey(key) {
+    return SCHOOL_CYCLE_DAYS[key] || 0;
+  }
+
+  function cycleBadgeHtml(key) {
+    var cycleDay = cycleDayForKey(key);
+    return cycleDay ? '<span class="cycle-badge" title="家姐嘉諾撒學校循環日">Day ' + cycleDay + '</span>' : '';
+  }
+
+  function cycleDaySuffix(key) {
+    var cycleDay = cycleDayForKey(key);
+    return cycleDay ? ' · Day ' + cycleDay + '（家姐）' : '';
+  }
+
+  // 家姐 4C 上課時間表（2026-2027），只列科目，不列老師姓名。
+  var SCHOOL_TIMETABLE = {
+    1: ['英作', '英作', '中作', '中作', '人文', '數學', '普通話'],
+    2: ['體育', '宗教', '數學', '英文', '科學', '中默', '中文'],
+    3: ['英默', '英文', '中文', '數學', '數學', '人文', '音樂'],
+    4: ['數學', '數學', '英文', '體育', '中文', '科學/IT', '科學/IT'],
+    5: ['英文*', '英文', '數學', '視覺藝術', '視覺藝術', '中文', '中文'],
+    6: ['中文', '中文', '英文', '科學', '音樂', '數學', '宗教']
+  };
+  var LESSON_TIMES = ['8:15–8:50', '8:50–9:25', '9:40–10:15', '10:15–10:50',
+    '10:50–11:25', '11:45–12:20', '12:20–12:55'];
+  var LESSON_TIMES_WED = ['8:15–8:50', '8:50–9:25', '9:45–10:20', '10:20–10:55',
+    '10:55–11:30', '11:55–12:30', '12:30–1:05'];
+  var AFTERNOON_BY_WEEKDAY = {
+    1: '1:50–2:20 導修 · 2:20–3:15 閱讀悅趣',
+    2: '1:50–2:20 導修 · 2:20–3:15「嘉」理數',
+    3: '下午 2:00 放學',
+    4: '1:50–2:20 音樂 · 2:20–3:15 成長課',
+    5: '1:50–2:20 人文 · 2:20–3:15 課外活動'
+  };
+
+  function schoolTimetableHtml(key) {
+    var cycleDay = cycleDayForKey(key);
+    if (!cycleDay) { return ''; }
+    var date = parseDateKey(key);
+    var weekday = date.getDay();
+    var times = weekday === 3 ? LESSON_TIMES_WED : LESSON_TIMES;
+    var subjects = SCHOOL_TIMETABLE[cycleDay];
+    var rows = subjects.map(function (subject, index) {
+      return '<div class="timetable-row"><span class="timetable-time">' + times[index] +
+        '</span><span class="timetable-subject">' + escapeHtml(subject) + '</span></div>';
+    }).join('');
+    var reminders = [];
+    if (subjects.indexOf('體育') !== -1) { reminders.push('今日有體育，記得著運動服'); }
+    if (subjects.indexOf('視覺藝術') !== -1) { reminders.push('今日有視覺藝術，記得帶視藝用品'); }
+    if (weekday === 3) { reminders.push('星期三下午 2:00 放學'); }
+    return '<div class="timetable-card">' +
+      '<h4>家姐 Day ' + cycleDay + ' 時間表（4C）</h4>' +
+      '<div class="timetable-row timetable-homeroom"><span class="timetable-time">7:55–8:15</span>' +
+      '<span class="timetable-subject">班主任課／早讀／早操／升旗禮／早會</span></div>' +
+      rows +
+      '<div class="timetable-afternoon">下午：' +
+      escapeHtml(AFTERNOON_BY_WEEKDAY[weekday] || '') + '</div>' +
+      (reminders.length ? '<div class="timetable-reminder">執書包提示：' +
+        escapeHtml(reminders.join('；')) + '</div>' : '') +
+      '</div>';
   }
 
   function parseDateKey(key) {
@@ -569,7 +677,8 @@
       '" data-calendar-id="' + escapeHtml(event._calendarId) +
       '" style="border-left-color:' + escapeHtml(event._calendarColor) + '">' +
       '<strong>' + escapeHtml(event.summary || '（無標題）') + '</strong>' +
-      '<div class="event-meta">' + escapeHtml(eventTimeText(event)) + '</div>' +
+      '<div class="event-meta">' + escapeHtml(eventTimeText(event)) +
+        cycleDaySuffix(dateKey(eventStart(event))) + '</div>' +
       '<div class="event-meta">' + escapeHtml(event._calendarName) +
         (event.location ? ' · ' + escapeHtml(event.location) : '') + '</div>' +
       '<div class="participants">參與者：' + escapeHtml(names || '未指定') + '</div>' +
@@ -631,6 +740,7 @@
         '" aria-label="選定' + escapeHtml(formatDateWithWeekday(day)) + '">' +
         '<span class="weekday-name">' + WEEKDAY_NAMES[day.getDay()] + '</span>' +
         '<span class="week-date">' + (day.getMonth() + 1) + '月' + day.getDate() + '日</span>' +
+        cycleBadgeHtml(key) +
         '</button>';
       if (dayEvents.length) {
         html += dayEvents.map(function (event) { return weekEventHtml(event, key); }).join('');
@@ -655,9 +765,10 @@
     var selected = parseDateKey(state.selectedDate);
     var dayEvents = eventsOn(state.selectedDate, filteredEvents());
     els.periodTitle.textContent = formatDateWithWeekday(selected);
-    els.dayViewTitle.textContent = formatDate(selected) + '的活動';
+    els.dayViewTitle.textContent = formatDate(selected) + '的活動' + cycleDaySuffix(state.selectedDate);
     els.dayViewTitle.className = 'selected-title day-view-title' +
       (selected.getDay() === 0 ? ' sunday' : '');
+    els.schoolTimetable.innerHTML = schoolTimetableHtml(state.selectedDate);
     els.dayViewEvents.innerHTML = dayEvents.length ?
       dayEvents.map(eventCardHtml).join('') :
       '<div class="empty">這一日冇活動，或者冇符合目前篩選的活動。</div>';
@@ -686,7 +797,8 @@
       if (key === state.selectedDate) { classes += ' selected'; }
 
       html += '<button type="button" class="' + classes + '" data-date="' + key + '">' +
-        '<span class="day-number">' + day.getDate() + '</span>';
+        '<span class="day-head"><span class="day-number">' + day.getDate() + '</span>' +
+        cycleBadgeHtml(key) + '</span>';
       dayEvents.slice(0, 3).forEach(function (event) {
         html += '<span class="mini-event" style="background:' +
           escapeHtml(event._calendarColor) + '">' +
@@ -706,7 +818,8 @@
       });
     });
 
-    els.selectedDayTitle.textContent = formatDate(parseDateKey(state.selectedDate));
+    els.selectedDayTitle.textContent = formatDate(parseDateKey(state.selectedDate)) +
+      cycleDaySuffix(state.selectedDate);
     els.selectedDayTitle.className = 'selected-title' +
       (parseDateKey(state.selectedDate).getDay() === 0 ? ' sunday' : '');
     var selectedEvents = eventsOn(state.selectedDate, events);
