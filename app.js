@@ -640,17 +640,81 @@
     });
   }
 
-  // ---- 公開唯讀模式（Apps Script JSONP）----
-  // 用 <script> 載入避開 CORS；callback 名稱每次不同，避免快取同衝突。
-  function loadPublicJsonp(range, callback) {
-    var seq = ++state.publicRequestSeq;
-    var callbackName = '__familyCalendarJsonp' + seq + '_' +
-      Math.floor(Math.random() * 1000000000);
+  // ---- 公開唯讀模式（Apps Script fetch + JSONP 後備）----
+  // 載入次序：fetch 直接讀 JSON → JSONP <script> → fetch 再試一次。
+  // 用戶手機 Chrome 曾 JSONP 載入失敗（其他瀏覽器正常），fetch 先行可避開；
+  // 第5代 iPad Safari 如 fetch 有問題，仍有 JSONP 後備。
+  // 每步加隨機 cache-bust 參數，避免 Chrome 快取舊回應；
+  // Apps Script 冷啟動較慢，失敗會自動下一步／重試，唔使用戶手動重新同步。
+  function buildPublicUrl(range, callbackName) {
     var separator = APPS_SCRIPT_URL.indexOf('?') === -1 ? '?' : '&';
     var url = APPS_SCRIPT_URL + separator +
       'start=' + encodeURIComponent(dateKey(range.start)) +
       '&end=' + encodeURIComponent(dateKey(range.end)) +
-      '&callback=' + encodeURIComponent(callbackName);
+      '&_=' + Date.now() + Math.floor(Math.random() * 1000000);
+    if (callbackName) {
+      url += '&callback=' + encodeURIComponent(callbackName);
+    }
+    return url;
+  }
+
+  function isValidPublicData(data) {
+    return !!data && !data.error &&
+      Object.prototype.toString.call(data.calendars) === '[object Array]' &&
+      Object.prototype.toString.call(data.events) === '[object Array]';
+  }
+
+  function loadPublicFetch(range, callback) {
+    if (!window.fetch) {
+      callback(new Error('此瀏覽器不支援 fetch'));
+      return;
+    }
+    var finished = false;
+    var timer = window.setTimeout(function () {
+      if (finished) { return; }
+      finished = true;
+      callback(new Error('fetch 載入逾時'));
+    }, 20000);
+    function finish(error, data) {
+      if (finished) { return; }
+      finished = true;
+      window.clearTimeout(timer);
+      callback(error, data);
+    }
+    try {
+      window.fetch(buildPublicUrl(range, ''), {
+        method: 'GET',
+        mode: 'cors',
+        credentials: 'omit',
+        redirect: 'follow'
+      }).then(function (response) {
+        if (!response.ok) {
+          throw new Error('fetch 回應 ' + response.status);
+        }
+        return response.text();
+      }).then(function (text) {
+        var data;
+        try {
+          data = JSON.parse(text);
+        } catch (parseError) {
+          throw new Error('fetch 回應不是 JSON');
+        }
+        if (!isValidPublicData(data)) {
+          throw new Error('fetch 資料格式不正確' +
+            (data && data.error ? '：' + data.error : ''));
+        }
+        finish(null, data);
+      }).catch(function (error) {
+        finish(error instanceof Error ? error : new Error(String(error)));
+      });
+    } catch (syncError) {
+      finish(syncError instanceof Error ? syncError : new Error(String(syncError)));
+    }
+  }
+
+  function loadPublicJsonp(range, callback) {
+    var callbackName = '__familyCalendarJsonp' +
+      Math.floor(Math.random() * 1000000000) + '_' + Date.now();
     var script = document.createElement('script');
     var finished = false;
 
@@ -663,21 +727,61 @@
       finished = true;
       window.clearTimeout(timer);
       cleanup();
-      // 只接受最新一次請求的回應，舊請求遲到就忽略。
-      if (seq !== state.publicRequestSeq) { return; }
       callback(error, data);
     }
 
     var timer = window.setTimeout(function () {
-      finish(new Error('公開唯讀資料載入逾時，請檢查網絡後按「重新同步」。'));
-    }, 30000);
+      finish(new Error('JSONP 載入逾時'));
+    }, 25000);
 
-    window[callbackName] = function (data) { finish(null, data); };
-    script.onerror = function () {
-      finish(new Error('未能載入公開唯讀資料，請稍後按「重新同步」再試。'));
+    window[callbackName] = function (data) {
+      if (!isValidPublicData(data)) {
+        finish(new Error('JSONP 資料格式不正確' +
+          (data && data.error ? '：' + data.error : '')));
+        return;
+      }
+      finish(null, data);
     };
-    script.src = url;
+    script.onerror = function () {
+      finish(new Error('JSONP 載入錯誤'));
+    };
+    script.src = buildPublicUrl(range, callbackName);
     document.getElementsByTagName('head')[0].appendChild(script);
+  }
+
+  // 多重後備載入：fetch → JSONP → fetch 重試。
+  // 只接受最新一次請求的回應，舊請求遲到就忽略。
+  function loadPublicData(range, onRetry, callback) {
+    var seq = ++state.publicRequestSeq;
+    var attempts = [
+      { name: 'fetch', run: loadPublicFetch },
+      { name: 'JSONP', run: loadPublicJsonp },
+      { name: 'fetch 重試', run: loadPublicFetch }
+    ];
+    var failures = [];
+
+    function attempt(index) {
+      if (seq !== state.publicRequestSeq) { return; }
+      if (index >= attempts.length) {
+        callback(new Error('未能載入公開唯讀資料，請稍後按「重新同步」再試。' +
+          '（診斷：' + failures.join('；') + '）'));
+        return;
+      }
+      if (index > 0 && onRetry) {
+        onRetry(attempts[index].name);
+      }
+      attempts[index].run(range, function (error, data) {
+        if (seq !== state.publicRequestSeq) { return; }
+        if (!error && isValidPublicData(data)) {
+          callback(null, data);
+          return;
+        }
+        failures.push(attempts[index].name + '：' +
+          String(error && error.message ? error.message : '失敗').slice(0, 80));
+        attempt(index + 1);
+      });
+    }
+    attempt(0);
   }
 
   // 將 Apps Script 格式轉成現有 render 邏輯用的 Google Calendar API 形狀。
@@ -722,7 +826,10 @@
     updateAuthButtons();
     setStatus('公開唯讀模式：正在載入日曆…');
     els.status.className += ' readonly-notice';
-    loadPublicJsonp(currentRange(), function (error, data) {
+    loadPublicData(currentRange(), function () {
+      setStatus('公開唯讀模式：載入較慢，正在自動再試…');
+      els.status.className += ' readonly-notice';
+    }, function (error, data) {
       state.loading = false;
       if (error || !data || data.error) {
         setStatus('公開唯讀模式載入失敗：' +
