@@ -70,3 +70,26 @@ td,th{padding:5px;border-bottom:1px solid #eee;text-align:center}
 .buddy .face{font-size:44px}
 .buddy .say{max-width:74vw;font-size:24px;line-height:1.3;padding:5px 12px;border-radius:16px}
 @media (max-height:500px){.q{font-size:27px;min-height:34px}.buddy .face{font-size:34px}.buddy .say{font-size:19px;padding:4px 9px}}
+
+/* v6 修復：答案掣永遠喺畫面入面、撳得到，唔俾卡通朋友遮住 */
+#app{padding:6px 6px 4px}
+.top,.barwrap,.q{-webkit-flex:none;flex:none}
+.stage{-webkit-flex:1 1 auto;flex:1 1 auto;min-height:0;overflow:hidden}
+.items{max-height:100%}
+.item{font-size:40px;margin:2px}
+.answers{-webkit-flex:none;flex:none;position:relative;z-index:6;padding:6px 4px 8px;background:rgba(255,255,255,.55);border-radius:18px}
+.ans{font-size:36px;min-width:84px;min-height:60px;padding:8px 18px;margin:4px;position:relative;z-index:7}
+.box{position:relative;z-index:6;min-height:90px}
+.buddy{pointer-events:none;z-index:4;right:4px;bottom:76px}
+.buddy .face{font-size:36px}
+.buddy .say{max-width:46vw;font-size:17px;padding:3px 9px}
+.q{font-size:32px;min-height:40px}
+@media (max-height:600px){
+ .q{font-size:24px;min-height:30px}
+ .item{font-size:32px}.box .item{font-size:28px}
+ .box{min-height:70px;padding:6px}
+ .ans{font-size:28px;min-width:68px;min-height:50px;padding:5px 12px}
+ .buddy{bottom:64px}.buddy .face{font-size:28px}.buddy .say{font-size:14px}
+ .ten{width:220px}.cell{height:40px;font-size:28px;line-height:40px}
+ .dice{width:110px;height:110px}
+}

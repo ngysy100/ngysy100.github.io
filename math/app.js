@@ -134,7 +134,7 @@ function optsFor(ans,max){
 }
 function itemsHTML(icon,n,clickable){
  var h='<div class="items">';
- for(var i=0;i<n;i++)h+='<button class="item" data-i="'+i+'">'+icon+'</button>';
+ for(var i=0;i<n;i++)h+=clickable?'<button class="item" data-i="'+i+'">'+icon+'</button>':'<span class="item">'+icon+'</span>';
  return h+"</div>";
 }
 function bindCount(icon){
