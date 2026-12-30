@@ -125,7 +125,9 @@
   }
 
   function startOfWeek(date) {
-    return addDays(date, -date.getDay());
+    // 星期一為一星期之首：getDay() 星期日=0、星期一=1……星期六=6，
+    // 換算成距離本週星期一的日數（星期一=0……星期日=6）。
+    return addDays(date, -((date.getDay() + 6) % 7));
   }
 
   function formatDate(date) {
@@ -438,7 +440,7 @@
       return { start: selected, end: addDays(selected, 1) };
     }
     var first = startOfMonth(state.cursor);
-    var gridStart = addDays(first, -first.getDay());
+    var gridStart = startOfWeek(first);
     return { start: gridStart, end: addDays(gridStart, 42) };
   }
 
@@ -665,7 +667,7 @@
     els.periodTitle.textContent = year + '年' + (month + 1) + '月';
 
     var first = startOfMonth(state.cursor);
-    var gridStart = addDays(first, -first.getDay());
+    var gridStart = startOfWeek(first);
     var events = filteredEvents();
     var todayKey = dateKey(new Date());
     var html = '';
