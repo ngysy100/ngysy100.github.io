@@ -25,7 +25,7 @@ function save(){try{localStorage.setItem("mathGame",JSON.stringify(state));}catc
 function rnd(n){return Math.floor(Math.random()*n);}
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=rnd(i+1),t=a[i];a[i]=a[j];a[j]=t;}return a;}
 function maxNum(lv){return lv===1?5:(lv===2?10:20);}
-function esc(s){return String(s);}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
 var cur=null,startAt=0,timerId=null,sessionStart=new Date().getTime(),fxCount=0;
 function fmt(sec){var m=Math.floor(sec/60),s=sec%60;return m+"分"+(s<10?"0":"")+s+"秒";}
 var soundOn=false,voiceHK=null;
@@ -42,16 +42,50 @@ function pickVoice(){try{if(!window.speechSynthesis)return;var vs=speechSynthesi
   if(sc>score){score=sc;best=v;}}
  if(score>0)voiceHK=best;}catch(e){}}
 try{if(window.speechSynthesis){pickVoice();if(speechSynthesis.onvoiceschanged!==undefined)speechSynthesis.onvoiceschanged=pickVoice;}}catch(e){}
-function speak(t,force){try{if(!window.speechSynthesis)return;if(!soundOn&&!force)return;
- if(!voiceHK)pickVoice();
- var u=new SpeechSynthesisUtterance(t);u.lang="zh-HK";if(voiceHK)u.voice=voiceHK;
- u.rate=curVoice.rate;u.pitch=curVoice.pitch;u.volume=0.95;
- speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
+/* 跟讀出字：讀到邊，啲字出到邊，好似卡拉OK */
+var karaokeSeq=0,karaokeTimer=null;
+function karaokeHTML(t){var h="";for(var i=0;i<t.length;i++){var c=t.charAt(i);
+  h+='<span class="kchar">'+(c===" "?"&nbsp;":esc(c))+"</span>";}return h;}
+function karaokeReveal(el,n){if(!el)return;var spans=el.getElementsByClassName("kchar");
+ for(var i=0;i<spans.length;i++){spans[i].className="kchar"+(i<n-1?" on":(i===n-1?" on now":""));}}
+function karaokeShowAll(el){if(el)karaokeReveal(el,el.getElementsByClassName("kchar").length+1);}
+function speak(t,force,el){
+ var seq=++karaokeSeq;
+ if(karaokeTimer){clearInterval(karaokeTimer);karaokeTimer=null;}
+ if(el)el.innerHTML=karaokeHTML(t);
+ var canSpeak=false;try{canSpeak=!!window.speechSynthesis;}catch(e){}
+ if(!canSpeak||(!soundOn&&!force)){karaokeShowAll(el);return;}
+ try{
+  if(!voiceHK)pickVoice();
+  var u=new SpeechSynthesisUtterance(t);u.lang="zh-HK";if(voiceHK)u.voice=voiceHK;
+  u.rate=curVoice.rate;u.pitch=curVoice.pitch;u.volume=0.95;
+  var total=t.length,shown=0;
+  /* 計時器估算逐字出（唔支援 onboundary 嘅瀏覽器靠佢）；
+     有 onboundary 就跟 boundary 推進，邊個快跟邊個，盡量同步 */
+  var perChar=270/curVoice.rate,started=new Date().getTime()+180;
+  if(el){karaokeTimer=setInterval(function(){
+    if(seq!==karaokeSeq){clearInterval(karaokeTimer);karaokeTimer=null;return;}
+    var n=Math.floor((new Date().getTime()-started)/perChar)+1;
+    if(n>shown){shown=Math.min(n,total);karaokeReveal(el,shown);}
+    if(shown>=total){clearInterval(karaokeTimer);karaokeTimer=null;}
+   },60);}
+  u.onboundary=function(e){if(seq!==karaokeSeq||!el)return;
+   var idx=(typeof e.charIndex==="number")?e.charIndex:0;
+   var len=(typeof e.charLength==="number"&&e.charLength>0)?e.charLength:1;
+   var n=Math.min(total,idx+len);
+   if(n>shown){shown=n;karaokeReveal(el,shown);}};
+  u.onend=function(){if(seq===karaokeSeq){karaokeShowAll(el);
+   if(karaokeTimer){clearInterval(karaokeTimer);karaokeTimer=null;}}};
+  u.onerror=u.onend;
+  speechSynthesis.cancel();speechSynthesis.speak(u);
+ }catch(e){karaokeShowAll(el);}}
+function sayEl(){return document.getElementById("say");}
+function qEl(){return document.getElementById("qtext");}
 function gameIntro(id){for(var i=0;i<GAMES.length;i++)if(GAMES[i].id===id)return GAMES[i].intro;return "";}
 function buddyHTML(say){var f=FRIENDS[Math.min(state.unlocked-1,5)];
  return '<div class="buddy" id="buddy"><span class="face">'+f[0]+'</span><span class="say" id="say">'+esc(say||(f[1]+"陪你玩！"))+'</span></div>';}
-function setSay(t,cls){var s=document.getElementById("say"),b=document.getElementById("buddy");
- if(s)s.innerHTML=t;if(b&&cls){b.className="buddy "+cls;setTimeout(function(){b.className="buddy";},1100);}}
+function setSay(t,cls){var b=document.getElementById("buddy");
+ if(b&&cls){b.className="buddy "+cls;setTimeout(function(){b.className="buddy";},1100);}}
 function home(){
  stopTimer();cur=null;
  var h='<h1>🌈 妹妹數學遊戲</h1><button class="startbtn" id="startBtn">'+(soundOn?'🔊 有聲啦，揀遊戲玩啦！':'▶️ 🔊 撳我開始，有聲玩！')+'</button><div class="top"><span>⭐ 揀個遊戲玩啦</span><button class="btn" id="parentBtn">家長</button></div><div class="grid">';
@@ -63,7 +97,7 @@ function home(){
  var cards=app.getElementsByClassName("card");
  for(var k=0;k<cards.length;k++)(function(el){el.onclick=function(){startGame(el.getAttribute("data-game"));};})(cards[k]);
  document.getElementById("parentBtn").onclick=parentPage;
- document.getElementById("startBtn").onclick=function(){soundOn=true;var b=document.getElementById("startBtn");if(b)b.innerHTML="🔊 有聲啦，揀遊戲玩啦！";newVoice();speak(pick(WELCOME),true);};
+ document.getElementById("startBtn").onclick=function(){soundOn=true;var b=document.getElementById("startBtn");if(b)b.innerHTML="🔊 有聲啦，揀遊戲玩啦！";newVoice();speak(pick(WELCOME),true,sayEl());};
 }
 function stopTimer(){if(timerId){clearInterval(timerId);timerId=null;}}
 var firstQ=false;function startGame(id){cur=id;sessionStart=new Date().getTime();firstQ=true;nextQ();}
@@ -71,12 +105,12 @@ function header(qtext){
  var g=state.games[cur];
  var h='<div class="top"><button class="btn" id="homeBtn">🏠 主頁</button><span>第 '+g.level+' 級</span><span id="timer">⏱ 0分00秒</span><button class="btn speakbig" id="speakBtn">🔊 再聽</button></div>';
  h+='<div class="barwrap"><div class="bar" style="width:'+(g.bar/6*100)+'%"></div><span>⭐ '+g.bar+' / 6</span></div>';
- h+='<div class="q">'+qtext+'</div>';
+ h+='<div class="q" id="qtext">'+karaokeHTML(qtext)+'</div>';
  return h;
 }
 function bindHeader(qtext){
  document.getElementById("homeBtn").onclick=home;
- document.getElementById("speakBtn").onclick=function(){soundOn=true;speak(qtext,true);};
+ document.getElementById("speakBtn").onclick=function(){soundOn=true;speak(qtext,true,qEl());};
  stopTimer();
  timerId=setInterval(function(){var t=document.getElementById("timer");
   if(t)t.innerHTML="⏱ "+fmt(Math.floor((new Date().getTime()-sessionStart)/1000));},1000);
@@ -168,7 +202,10 @@ function nextQ(){
      if(parseInt(el.getAttribute("data-v"),10)===correct)right();else wrong(el);};})(boxes[b2]);
  }else bindAnswers(correct);
  startAt=new Date().getTime();
- if(firstQ){firstQ=false;speak(gameIntro(cur)+" "+q);}else speak(q);
+ if(firstQ){firstQ=false;var full=gameIntro(cur)+"。"+q;
+   /* 重綁再聽掣，讀返成段跟讀 */
+   document.getElementById("speakBtn").onclick=function(){soundOn=true;speak(full,true,qEl());};
+   speak(full,false,qEl());}else speak(q,false,qEl());
 }
 var answered=false;
 function right(){
@@ -178,7 +215,7 @@ function right(){
  var gain=(secs<=8)?2:1;g.bar=Math.min(6,g.bar+gain);
  state.totalTime+=Math.round(secs);
  var praiseText=pick(PRAISE);
- setSay(praiseText+" 🎉","jump");speak(praiseText);
+ setSay(praiseText,"jump");speak(praiseText,false,sayEl());
  effect(false);
  var full=g.bar>=6;
  if(full){g.bar=0;if(g.level<3)g.level++;
@@ -193,7 +230,7 @@ function wrong(el){
  var g=state.games[cur];g.total++;g.streakWrong++;
  if(g.streakWrong>=3){g.streakWrong=0;if(g.level>1)g.level--;}
  save();var cheerText=pick(CHEER);
- setSay(cheerText+" 💪","shake");speak(cheerText);
+ setSay(cheerText,"shake");speak(cheerText,false,sayEl());
  if(el){el.className+=" shake";}
 }
 function effect(big){
@@ -208,8 +245,9 @@ function effect(big){
 }
 function bigReward(newFriend){
  var f=FRIENDS[Math.min(state.unlocked-1,5)];
- fx.innerHTML='<div class="bigfx">🌈🏆⭐</div><div style="position:absolute;left:0;right:0;top:42%;text-align:center;font-size:30px;font-weight:bold;color:#d6336c">滿分啦！升級！'+(newFriend?"<br>新朋友 "+f[0]+" "+f[1]+" 嚟啦！":"")+"</div>";
- speak(newFriend?("滿分啦，升級啦！新朋友"+f[1]+"嚟陪你玩啦"):pick(["滿分啦，升級啦，好叻呀","嘩滿分喎，你好犀利呀","升級啦妹妹，好叻呀"]));
+ var rewardText=newFriend?("滿分啦，升級啦！新朋友"+f[1]+"嚟陪你玩啦"):pick(["滿分啦，升級啦，好叻呀","嘩滿分喎，你好犀利呀","升級啦妹妹，好叻呀"]);
+ fx.innerHTML='<div class="bigfx">🌈🏆⭐</div><div id="rewardText" style="position:absolute;left:4%;right:4%;top:42%;text-align:center;font-size:34px;font-weight:bold;color:#d6336c"></div>';
+ speak(rewardText,false,document.getElementById("rewardText"));
  setTimeout(function(){fx.innerHTML="";},2400);
 }
 function parentPage(){
