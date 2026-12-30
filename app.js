@@ -1,0 +1,1011 @@
+(function () {
+  'use strict';
+
+  var CONFIG = window.FAMILY_CALENDAR_CONFIG || {};
+  var CLIENT_ID = String(CONFIG.googleClientId || '').trim();
+  var DEFAULT_CALENDAR_NAME = CONFIG.defaultCalendarName || '家庭活動';
+  var TIME_ZONE = CONFIG.timeZone || 'Asia/Hong_Kong';
+  var SCOPES = [
+    'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+    'https://www.googleapis.com/auth/calendar.events'
+  ].join(' ');
+
+  var MEMBERS = [
+    { id: 'dad', name: '爸爸' },
+    { id: 'mum', name: '媽媽' },
+    { id: 'sister', name: '家姐' },
+    { id: 'brother', name: '細佬' },
+    { id: 'littleSister', name: '細妹' }
+  ];
+  var WEEKDAY_CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+  var WEEKDAY_NAMES = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+  var state = {
+    tokenClient: null,
+    accessToken: '',
+    calendars: [],
+    events: [],
+    visibleCalendarIds: {},
+    memberFilter: 'all',
+    view: 'month',
+    cursor: startOfMonth(new Date()),
+    selectedDate: dateKey(new Date()),
+    editingEvent: null,
+    editingMaster: null,
+    initialRecurrenceValue: '',
+    loading: false
+  };
+
+  function $(id) { return document.getElementById(id); }
+
+  var els = {
+    setupNotice: $('setupNotice'),
+    status: $('status'),
+    loginBtn: $('loginBtn'),
+    logoutBtn: $('logoutBtn'),
+    syncBtn: $('syncBtn'),
+    addBtn: $('addBtn'),
+    prevBtn: $('prevBtn'),
+    nextBtn: $('nextBtn'),
+    todayBtn: $('todayBtn'),
+    periodTitle: $('periodTitle'),
+    monthViewBtn: $('monthViewBtn'),
+    listViewBtn: $('listViewBtn'),
+    memberFilters: $('memberFilters'),
+    calendarFilters: $('calendarFilters'),
+    monthSection: $('monthSection'),
+    listSection: $('listSection'),
+    monthGrid: $('monthGrid'),
+    selectedDayTitle: $('selectedDayTitle'),
+    dayEvents: $('dayEvents'),
+    listEvents: $('listEvents'),
+    modal: $('eventModal'),
+    modalTitle: $('modalTitle'),
+    form: $('eventForm'),
+    formError: $('formError'),
+    title: $('eventTitle'),
+    calendar: $('eventCalendar'),
+    participants: $('participantInputs'),
+    allMembersBtn: $('allMembersBtn'),
+    allDay: $('eventAllDay'),
+    startDate: $('eventStartDate'),
+    startTime: $('eventStartTime'),
+    endDate: $('eventEndDate'),
+    endTime: $('eventEndTime'),
+    startTimeWrap: $('startTimeWrap'),
+    endTimeWrap: $('endTimeWrap'),
+    allDayHelp: $('allDayHelp'),
+    location: $('eventLocation'),
+    description: $('eventDescription'),
+    recurrence: $('eventRecurrence'),
+    recurrenceWrap: $('recurrenceWrap'),
+    editScopeWrap: $('editScopeWrap'),
+    deleteBtn: $('deleteBtn'),
+    saveBtn: $('saveBtn')
+  };
+
+  function pad(number) { return (number < 10 ? '0' : '') + number; }
+
+  function dateKey(date) {
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+  }
+
+  function parseDateKey(key) {
+    var parts = String(key).split('-');
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  }
+
+  function addDays(date, days) {
+    var copy = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    copy.setDate(copy.getDate() + days);
+    return copy;
+  }
+
+  function startOfMonth(date) {
+    return new Date(date.getFullYear(), date.getMonth(), 1);
+  }
+
+  function addMonths(date, months) {
+    return new Date(date.getFullYear(), date.getMonth() + months, 1);
+  }
+
+  function formatDate(date) {
+    return date.getFullYear() + '年' + (date.getMonth() + 1) + '月' + date.getDate() + '日（' +
+      WEEKDAY_NAMES[date.getDay()] + '）';
+  }
+
+  function formatTime(date) {
+    return pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function memberByName(name) {
+    var i;
+    for (i = 0; i < MEMBERS.length; i += 1) {
+      if (MEMBERS[i].name === name) { return MEMBERS[i]; }
+    }
+    return null;
+  }
+
+  function defaultParticipants(calendarName) {
+    var name = String(calendarName || '');
+    if (name.indexOf('嘉諾撒') !== -1) { return ['sister']; }
+    if (name.indexOf('合一堂') !== -1) { return ['brother', 'littleSister']; }
+    if (name.indexOf('啟愛') !== -1) { return ['mum']; }
+    return MEMBERS.map(function (member) { return member.id; });
+  }
+
+  function parseParticipants(event) {
+    var description = String(event.description || '');
+    var match = description.match(/(?:^|\n)\s*參與者\s*[:：]\s*([^\n]+)/);
+    if (!match) { return defaultParticipants(event._calendarName); }
+    var names = match[1].split(/[、,，/]/);
+    var ids = [];
+    names.forEach(function (rawName) {
+      var member = memberByName(rawName.trim());
+      if (member && ids.indexOf(member.id) === -1) { ids.push(member.id); }
+    });
+    return ids.length ? ids : defaultParticipants(event._calendarName);
+  }
+
+  function participantNames(ids) {
+    return MEMBERS.filter(function (member) {
+      return ids.indexOf(member.id) !== -1;
+    }).map(function (member) { return member.name; });
+  }
+
+  function stripParticipantMarker(description) {
+    return String(description || '')
+      .replace(/(?:^|\n)\s*參與者\s*[:：]\s*[^\n]*/g, '')
+      .replace(/^\s+|\s+$/g, '');
+  }
+
+  function descriptionWithParticipants(description, ids) {
+    var clean = stripParticipantMarker(description);
+    var marker = '參與者：' + participantNames(ids).join('、');
+    return clean ? clean + '\n' + marker : marker;
+  }
+
+  function isAllDay(event) {
+    return !!(event.start && event.start.date);
+  }
+
+  function eventStart(event) {
+    if (isAllDay(event)) { return parseDateKey(event.start.date); }
+    return new Date(event.start.dateTime);
+  }
+
+  function eventEnd(event) {
+    if (isAllDay(event)) { return parseDateKey(event.end.date); } // Google 全日活動結束日不包含在內
+    return new Date(event.end.dateTime);
+  }
+
+  function eventOccursOn(event, key) {
+    var dayStart = parseDateKey(key);
+    var dayEnd = addDays(dayStart, 1);
+    return eventStart(event) < dayEnd && eventEnd(event) > dayStart;
+  }
+
+  function eventTimeText(event) {
+    var start = eventStart(event);
+    var end = eventEnd(event);
+    if (isAllDay(event)) {
+      var lastDay = addDays(end, -1);
+      if (dateKey(start) === dateKey(lastDay)) { return formatDate(start) + ' · 全日'; }
+      return formatDate(start) + ' 至 ' + formatDate(lastDay) + ' · 全日';
+    }
+    if (dateKey(start) === dateKey(end)) {
+      return formatDate(start) + ' · ' + formatTime(start) + '–' + formatTime(end);
+    }
+    return formatDate(start) + ' ' + formatTime(start) + ' 至 ' +
+      formatDate(end) + ' ' + formatTime(end);
+  }
+
+  function compareEvents(a, b) {
+    var diff = eventStart(a).getTime() - eventStart(b).getTime();
+    if (diff !== 0) { return diff; }
+    return String(a.summary || '').localeCompare(String(b.summary || ''), 'zh-Hant-HK');
+  }
+
+  function setStatus(message, isError) {
+    if (!message) {
+      els.status.className = 'notice hidden';
+      els.status.textContent = '';
+      return;
+    }
+    els.status.className = 'notice' + (isError ? ' error-notice' : '');
+    els.status.textContent = message;
+  }
+
+  function isConfigured() {
+    return CLIENT_ID && CLIENT_ID.indexOf('PASTE_') !== 0 &&
+      CLIENT_ID.indexOf('.apps.googleusercontent.com') !== -1;
+  }
+
+  function updateAuthButtons() {
+    var loggedIn = !!state.accessToken;
+    els.loginBtn.classList.toggle('hidden', loggedIn);
+    els.logoutBtn.classList.toggle('hidden', !loggedIn);
+    els.syncBtn.disabled = !loggedIn || state.loading;
+    els.addBtn.disabled = !loggedIn || state.loading || !state.calendars.length;
+    els.loginBtn.disabled = !isConfigured();
+  }
+
+  function waitForGoogleIdentity(callback, attempts) {
+    if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+      callback();
+      return;
+    }
+    if (attempts > 80) {
+      setStatus('未能載入 Google 登入元件，請檢查網絡後重新整理頁面。', true);
+      return;
+    }
+    window.setTimeout(function () {
+      waitForGoogleIdentity(callback, attempts + 1);
+    }, 150);
+  }
+
+  function initTokenClient() {
+    if (!isConfigured() || state.tokenClient) { return; }
+    waitForGoogleIdentity(function () {
+      state.tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID,
+        scope: SCOPES,
+        callback: function (response) {
+          if (response && response.access_token) {
+            state.accessToken = response.access_token;
+            updateAuthButtons();
+            setStatus('已登入，正在讀取全部日曆…');
+            loadCalendarsAndEvents();
+          } else {
+            setStatus('Google 登入未完成，請再試一次。', true);
+          }
+        },
+        error_callback: function () {
+          setStatus('Google 登入視窗已取消或未能開啟。請確認瀏覽器沒有封鎖彈出視窗。', true);
+        }
+      });
+    }, 0);
+  }
+
+  function login() {
+    if (!isConfigured()) {
+      setStatus('尚未填寫 Google Client ID，請先按照 README 完成設定。', true);
+      return;
+    }
+    initTokenClient();
+    waitForGoogleIdentity(function () {
+      if (state.tokenClient) {
+        state.tokenClient.requestAccessToken({ prompt: '' });
+      }
+    }, 0);
+  }
+
+  function logout() {
+    var token = state.accessToken;
+    state.accessToken = '';
+    state.calendars = [];
+    state.events = [];
+    state.visibleCalendarIds = {};
+    renderAll();
+    updateAuthButtons();
+    setStatus('已登出，這部裝置不再保留登入權杖。');
+    if (token && window.google && window.google.accounts && window.google.accounts.oauth2) {
+      window.google.accounts.oauth2.revoke(token, function () {});
+    }
+  }
+
+  function apiFetch(path, options) {
+    options = options || {};
+    var headers = {
+      Authorization: 'Bearer ' + state.accessToken
+    };
+    if (options.body) { headers['Content-Type'] = 'application/json'; }
+
+    return fetch('https://www.googleapis.com/calendar/v3' + path, {
+      method: options.method || 'GET',
+      headers: headers,
+      body: options.body ? JSON.stringify(options.body) : undefined
+    }).then(function (response) {
+      if (response.status === 204) { return {}; }
+      return response.text().then(function (text) {
+        var data = {};
+        if (text) {
+          try { data = JSON.parse(text); } catch (ignore) { data = {}; }
+        }
+        if (!response.ok) {
+          var message = data && data.error && data.error.message ?
+            data.error.message : ('Google API 錯誤（' + response.status + '）');
+          var error = new Error(message);
+          error.status = response.status;
+          throw error;
+        }
+        return data;
+      });
+    }).catch(function (error) {
+      if (error && error.status === 401) {
+        state.accessToken = '';
+        updateAuthButtons();
+        setStatus('Google 登入已過期，請重新登入。', true);
+      }
+      throw error;
+    });
+  }
+
+  function queryString(params) {
+    var parts = [];
+    Object.keys(params).forEach(function (key) {
+      if (params[key] !== undefined && params[key] !== null && params[key] !== '') {
+        parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(params[key]));
+      }
+    });
+    return parts.length ? '?' + parts.join('&') : '';
+  }
+
+  function listAllPages(path, params) {
+    var items = [];
+    function fetchPage(pageToken) {
+      var pageParams = {};
+      Object.keys(params).forEach(function (key) { pageParams[key] = params[key]; });
+      if (pageToken) { pageParams.pageToken = pageToken; }
+      return apiFetch(path + queryString(pageParams)).then(function (data) {
+        items = items.concat(data.items || []);
+        if (data.nextPageToken) { return fetchPage(data.nextPageToken); }
+        return items;
+      });
+    }
+    return fetchPage('');
+  }
+
+  function currentRange() {
+    if (state.view === 'list') {
+      var today = parseDateKey(dateKey(new Date()));
+      return { start: today, end: addDays(today, 90) };
+    }
+    var first = startOfMonth(state.cursor);
+    var gridStart = addDays(first, -first.getDay());
+    return { start: gridStart, end: addDays(gridStart, 42) };
+  }
+
+  function loadCalendarsAndEvents() {
+    if (!state.accessToken || state.loading) { return Promise.resolve(); }
+    state.loading = true;
+    updateAuthButtons();
+    setStatus('正在同步 Google 日曆…');
+
+    return listAllPages('/users/me/calendarList', { maxResults: 250 })
+      .then(function (calendars) {
+        state.calendars = calendars.filter(function (calendar) {
+          return calendar.accessRole !== 'freeBusyReader';
+        });
+        state.calendars.forEach(function (calendar) {
+          if (state.visibleCalendarIds[calendar.id] === undefined) {
+            state.visibleCalendarIds[calendar.id] = calendar.selected !== false;
+          }
+        });
+        renderCalendarFilters();
+        return loadEvents();
+      })
+      .then(function () {
+        setStatus('同步完成：已讀取 ' + state.calendars.length + ' 個日曆、' +
+          state.events.length + ' 項活動。');
+      })
+      .catch(function (error) {
+        if (!error || error.status !== 401) {
+          setStatus('同步失敗：' + (error && error.message ? error.message : '請稍後再試。'), true);
+        }
+      })
+      .then(function () {
+        state.loading = false;
+        updateAuthButtons();
+        renderAll();
+      });
+  }
+
+  function loadEvents() {
+    var range = currentRange();
+    var requests = state.calendars.map(function (calendar) {
+      var path = '/calendars/' + encodeURIComponent(calendar.id) + '/events';
+      return listAllPages(path, {
+        timeMin: range.start.toISOString(),
+        timeMax: range.end.toISOString(),
+        singleEvents: 'true',
+        orderBy: 'startTime',
+        maxResults: 2500,
+        timeZone: TIME_ZONE
+      }).then(function (events) {
+        return events.map(function (event) {
+          event._calendarId = calendar.id;
+          event._calendarName = calendar.summary || '未命名日曆';
+          event._calendarColor = calendar.backgroundColor || '#176b5d';
+          event._participants = parseParticipants(event);
+          return event;
+        });
+      }).catch(function () {
+        // 個別日曆讀取失敗時不阻礙其他日曆顯示。
+        return [];
+      });
+    });
+
+    return Promise.all(requests).then(function (groups) {
+      var all = [];
+      groups.forEach(function (group) { all = all.concat(group); });
+      all.sort(compareEvents);
+      state.events = all;
+    });
+  }
+
+  function filteredEvents() {
+    return state.events.filter(function (event) {
+      if (!state.visibleCalendarIds[event._calendarId]) { return false; }
+      if (state.memberFilter === 'all') { return true; }
+      if (state.memberFilter === 'family') {
+        return event._participants.length >= MEMBERS.length;
+      }
+      return event._participants.indexOf(state.memberFilter) !== -1;
+    });
+  }
+
+  function renderMemberFilters() {
+    var options = [{ id: 'all', name: '全部' }].concat(MEMBERS)
+      .concat([{ id: 'family', name: '全家一齊' }]);
+    els.memberFilters.innerHTML = options.map(function (option) {
+      return '<button type="button" class="chip' +
+        (state.memberFilter === option.id ? ' active' : '') +
+        '" data-member="' + escapeHtml(option.id) + '">' +
+        escapeHtml(option.name) + '</button>';
+    }).join('');
+
+    Array.prototype.forEach.call(els.memberFilters.querySelectorAll('[data-member]'), function (button) {
+      button.addEventListener('click', function () {
+        state.memberFilter = button.getAttribute('data-member');
+        renderAll();
+      });
+    });
+  }
+
+  function renderCalendarFilters() {
+    if (!state.calendars.length) {
+      els.calendarFilters.innerHTML = '<p class="muted">登入後會自動列出你帳戶內的全部日曆。</p>';
+      return;
+    }
+    els.calendarFilters.innerHTML = state.calendars.map(function (calendar) {
+      var checked = state.visibleCalendarIds[calendar.id] ? ' checked' : '';
+      return '<label class="calendar-filter">' +
+        '<input type="checkbox" data-calendar="' + escapeHtml(calendar.id) + '"' + checked + '>' +
+        '<span class="color-dot" style="background:' +
+          escapeHtml(calendar.backgroundColor || '#176b5d') + '"></span>' +
+        '<span>' + escapeHtml(calendar.summary || '未命名日曆') + '</span></label>';
+    }).join('');
+
+    Array.prototype.forEach.call(els.calendarFilters.querySelectorAll('[data-calendar]'), function (input) {
+      input.addEventListener('change', function () {
+        state.visibleCalendarIds[input.getAttribute('data-calendar')] = input.checked;
+        renderAll();
+      });
+    });
+  }
+
+  function eventCardHtml(event) {
+    var names = participantNames(event._participants).join('、');
+    return '<button type="button" class="event-card" data-event-id="' + escapeHtml(event.id) +
+      '" data-calendar-id="' + escapeHtml(event._calendarId) +
+      '" style="border-left-color:' + escapeHtml(event._calendarColor) + '">' +
+      '<strong>' + escapeHtml(event.summary || '（無標題）') + '</strong>' +
+      '<div class="event-meta">' + escapeHtml(eventTimeText(event)) + '</div>' +
+      '<div class="event-meta">' + escapeHtml(event._calendarName) +
+        (event.location ? ' · ' + escapeHtml(event.location) : '') + '</div>' +
+      '<div class="participants">參與者：' + escapeHtml(names || '未指定') + '</div>' +
+      '</button>';
+  }
+
+  function bindEventCards(container) {
+    Array.prototype.forEach.call(container.querySelectorAll('[data-event-id]'), function (card) {
+      card.addEventListener('click', function () {
+        var event = findEvent(card.getAttribute('data-calendar-id'), card.getAttribute('data-event-id'));
+        if (event) { openEdit(event); }
+      });
+    });
+  }
+
+  function findEvent(calendarId, eventId) {
+    var found = null;
+    state.events.forEach(function (event) {
+      if (event._calendarId === calendarId && event.id === eventId) { found = event; }
+    });
+    return found;
+  }
+
+  function renderMonth() {
+    var year = state.cursor.getFullYear();
+    var month = state.cursor.getMonth();
+    els.periodTitle.textContent = year + '年' + (month + 1) + '月';
+
+    var first = startOfMonth(state.cursor);
+    var gridStart = addDays(first, -first.getDay());
+    var events = filteredEvents();
+    var todayKey = dateKey(new Date());
+    var html = '';
+
+    for (var i = 0; i < 42; i += 1) {
+      var day = addDays(gridStart, i);
+      var key = dateKey(day);
+      var dayEvents = events.filter(function (event) { return eventOccursOn(event, key); });
+      var classes = 'day-cell';
+      if (day.getMonth() !== month) { classes += ' other-month'; }
+      if (key === todayKey) { classes += ' today'; }
+      if (key === state.selectedDate) { classes += ' selected'; }
+
+      html += '<button type="button" class="' + classes + '" data-date="' + key + '">' +
+        '<span class="day-number">' + day.getDate() + '</span>';
+      dayEvents.slice(0, 3).forEach(function (event) {
+        html += '<span class="mini-event" style="background:' +
+          escapeHtml(event._calendarColor) + '">' +
+          escapeHtml(event.summary || '（無標題）') + '</span>';
+      });
+      if (dayEvents.length > 3) {
+        html += '<span class="more-events">另有 ' + (dayEvents.length - 3) + ' 項</span>';
+      }
+      html += '</button>';
+    }
+    els.monthGrid.innerHTML = html;
+
+    Array.prototype.forEach.call(els.monthGrid.querySelectorAll('[data-date]'), function (cell) {
+      cell.addEventListener('click', function () {
+        state.selectedDate = cell.getAttribute('data-date');
+        renderAll();
+      });
+    });
+
+    els.selectedDayTitle.textContent = formatDate(parseDateKey(state.selectedDate));
+    var selectedEvents = events.filter(function (event) {
+      return eventOccursOn(event, state.selectedDate);
+    });
+    els.dayEvents.innerHTML = selectedEvents.length ?
+      selectedEvents.map(eventCardHtml).join('') :
+      '<div class="empty">這一日沒有符合篩選的活動。</div>';
+    bindEventCards(els.dayEvents);
+  }
+
+  function renderList() {
+    els.periodTitle.textContent = '未來 90 日';
+    var events = filteredEvents();
+    els.listEvents.innerHTML = events.length ?
+      events.map(eventCardHtml).join('') :
+      '<div class="empty">未來 90 日沒有符合篩選的活動。</div>';
+    bindEventCards(els.listEvents);
+  }
+
+  function renderAll() {
+    renderMemberFilters();
+    renderCalendarFilters();
+    els.monthSection.classList.toggle('hidden', state.view !== 'month');
+    els.listSection.classList.toggle('hidden', state.view !== 'list');
+    els.monthViewBtn.classList.toggle('active', state.view === 'month');
+    els.listViewBtn.classList.toggle('active', state.view === 'list');
+    els.prevBtn.disabled = state.view !== 'month';
+    els.nextBtn.disabled = state.view !== 'month';
+    if (state.view === 'month') { renderMonth(); } else { renderList(); }
+    updateAuthButtons();
+  }
+
+  function reloadAfterNavigation() {
+    renderAll();
+    if (state.accessToken) {
+      state.loading = true;
+      updateAuthButtons();
+      loadEvents().then(function () {
+        state.loading = false;
+        renderAll();
+      }).catch(function (error) {
+        state.loading = false;
+        renderAll();
+        if (!error || error.status !== 401) {
+          setStatus('讀取活動失敗：' + (error && error.message ? error.message : '請稍後再試。'), true);
+        }
+      });
+    }
+  }
+
+  function buildParticipantInputs() {
+    els.participants.innerHTML = MEMBERS.map(function (member) {
+      return '<label class="participant-option">' +
+        '<input type="checkbox" value="' + member.id + '"> ' +
+        escapeHtml(member.name) + '</label>';
+    }).join('');
+  }
+
+  function selectedParticipants() {
+    var ids = [];
+    Array.prototype.forEach.call(els.participants.querySelectorAll('input:checked'), function (input) {
+      ids.push(input.value);
+    });
+    return ids;
+  }
+
+  function setParticipants(ids) {
+    Array.prototype.forEach.call(els.participants.querySelectorAll('input'), function (input) {
+      input.checked = ids.indexOf(input.value) !== -1;
+    });
+  }
+
+  function populateCalendarSelect(selectedId) {
+    els.calendar.innerHTML = state.calendars.map(function (calendar) {
+      return '<option value="' + escapeHtml(calendar.id) + '">' +
+        escapeHtml(calendar.summary || '未命名日曆') + '</option>';
+    }).join('');
+    if (selectedId) { els.calendar.value = selectedId; }
+  }
+
+  function defaultCalendarId() {
+    var found = null;
+    state.calendars.forEach(function (calendar) {
+      if ((calendar.summary || '') === DEFAULT_CALENDAR_NAME) { found = calendar; }
+    });
+    if (found) { return found.id; }
+    var primary = null;
+    state.calendars.forEach(function (calendar) {
+      if (calendar.primary) { primary = calendar; }
+    });
+    return primary ? primary.id : (state.calendars[0] && state.calendars[0].id);
+  }
+
+  function updateAllDayFields() {
+    var allDay = els.allDay.checked;
+    els.startTimeWrap.classList.toggle('hidden', allDay);
+    els.endTimeWrap.classList.toggle('hidden', allDay);
+    els.allDayHelp.classList.toggle('hidden', !allDay);
+  }
+
+  function showFormError(message) {
+    els.formError.textContent = message || '';
+    els.formError.classList.toggle('hidden', !message);
+  }
+
+  function openModal() {
+    els.modal.classList.remove('hidden');
+    window.setTimeout(function () { els.title.focus(); }, 50);
+  }
+
+  function closeModal() {
+    els.modal.classList.add('hidden');
+    state.editingEvent = null;
+    state.editingMaster = null;
+    showFormError('');
+  }
+
+  function fillFormFromEvent(event) {
+    var start = eventStart(event);
+    var end = eventEnd(event);
+    els.title.value = event.summary || '';
+    populateCalendarSelect(event._calendarId || state.editingEvent._calendarId);
+    setParticipants(event._participants || parseParticipants(event));
+    els.allDay.checked = isAllDay(event);
+    els.startDate.value = dateKey(start);
+    els.startTime.value = formatTime(start);
+    if (isAllDay(event)) {
+      els.endDate.value = dateKey(addDays(end, -1));
+      els.endTime.value = '10:00';
+    } else {
+      els.endDate.value = dateKey(end);
+      els.endTime.value = formatTime(end);
+    }
+    els.location.value = event.location || '';
+    els.description.value = stripParticipantMarker(event.description || '');
+    updateAllDayFields();
+  }
+
+  function recurrenceValue(event) {
+    var rules = event && event.recurrence ? event.recurrence.join('\n') : '';
+    return rules.indexOf('FREQ=WEEKLY') !== -1 ? 'weekly' : '';
+  }
+
+  function openCreate(date) {
+    if (!state.calendars.length) {
+      setStatus('請先登入並同步日曆。', true);
+      return;
+    }
+    state.editingEvent = null;
+    state.editingMaster = null;
+    state.initialRecurrenceValue = '';
+    els.modalTitle.textContent = '新增活動';
+    els.deleteBtn.classList.add('hidden');
+    els.editScopeWrap.classList.add('hidden');
+    els.recurrenceWrap.classList.remove('hidden');
+    els.calendar.disabled = false;
+    els.title.value = '';
+    populateCalendarSelect(defaultCalendarId());
+    setParticipants(MEMBERS.map(function (member) { return member.id; }));
+    els.allDay.checked = false;
+    els.startDate.value = date || state.selectedDate || dateKey(new Date());
+    els.endDate.value = els.startDate.value;
+    els.startTime.value = '09:00';
+    els.endTime.value = '10:00';
+    els.location.value = '';
+    els.description.value = '';
+    els.recurrence.value = '';
+    updateAllDayFields();
+    showFormError('');
+    openModal();
+  }
+
+  function selectedEditScope() {
+    var checked = els.form.querySelector('input[name="editScope"]:checked');
+    return checked ? checked.value : 'single';
+  }
+
+  function openEdit(event) {
+    state.editingEvent = event;
+    state.editingMaster = null;
+    els.modalTitle.textContent = '修改活動';
+    els.deleteBtn.classList.remove('hidden');
+    fillFormFromEvent(event);
+
+    var isRecurringInstance = !!event.recurringEventId;
+    Array.prototype.forEach.call(
+      els.form.querySelectorAll('input[name="editScope"]'),
+      function (radio) { radio.checked = radio.value === 'single'; }
+    );
+    els.editScopeWrap.classList.toggle('hidden', !isRecurringInstance);
+    els.recurrenceWrap.classList.toggle('hidden', isRecurringInstance && selectedEditScope() === 'single');
+    els.calendar.disabled = isRecurringInstance;
+    state.initialRecurrenceValue = '';
+    els.recurrence.value = '';
+    showFormError('');
+    openModal();
+  }
+
+  function handleEditScopeChange() {
+    var event = state.editingEvent;
+    if (!event || !event.recurringEventId) { return; }
+    var scope = selectedEditScope();
+    els.recurrenceWrap.classList.toggle('hidden', scope === 'single');
+
+    if (scope === 'single') {
+      fillFormFromEvent(event);
+      els.calendar.disabled = true;
+      return;
+    }
+
+    showFormError('正在讀取整個重複系列…');
+    var path = '/calendars/' + encodeURIComponent(event._calendarId) +
+      '/events/' + encodeURIComponent(event.recurringEventId);
+    apiFetch(path).then(function (master) {
+      master._calendarId = event._calendarId;
+      master._calendarName = event._calendarName;
+      master._calendarColor = event._calendarColor;
+      master._participants = parseParticipants(master);
+      state.editingMaster = master;
+      fillFormFromEvent(master);
+      els.calendar.disabled = true;
+      state.initialRecurrenceValue = recurrenceValue(master);
+      els.recurrence.value = state.initialRecurrenceValue;
+      showFormError('');
+    }).catch(function (error) {
+      showFormError('未能讀取重複系列：' + (error.message || '請稍後再試。'));
+    });
+  }
+
+  function buildEventBody() {
+    var participants = selectedParticipants();
+    if (!participants.length) {
+      throw new Error('請至少選擇一位參與家人。');
+    }
+    if (!els.startDate.value || !els.endDate.value) {
+      throw new Error('請填寫開始及結束日期。');
+    }
+
+    var body = {
+      summary: els.title.value.trim(),
+      location: els.location.value.trim(),
+      description: descriptionWithParticipants(els.description.value, participants)
+    };
+    if (!body.summary) { throw new Error('請填寫活動名稱。'); }
+
+    if (els.allDay.checked) {
+      if (els.endDate.value < els.startDate.value) {
+        throw new Error('結束日期不可早於開始日期。');
+      }
+      body.start = { date: els.startDate.value };
+      body.end = { date: dateKey(addDays(parseDateKey(els.endDate.value), 1)) };
+    } else {
+      if (!els.startTime.value || !els.endTime.value) {
+        throw new Error('請填寫開始及結束時間。');
+      }
+      var startText = els.startDate.value + 'T' + els.startTime.value + ':00';
+      var endText = els.endDate.value + 'T' + els.endTime.value + ':00';
+      if (endText <= startText) {
+        throw new Error('結束時間必須遲於開始時間。');
+      }
+      body.start = { dateTime: startText, timeZone: TIME_ZONE };
+      body.end = { dateTime: endText, timeZone: TIME_ZONE };
+    }
+    return body;
+  }
+
+  function weeklyRule(startDateKey) {
+    var day = parseDateKey(startDateKey).getDay();
+    return ['RRULE:FREQ=WEEKLY;BYDAY=' + WEEKDAY_CODES[day]];
+  }
+
+  function saveEvent(event) {
+    event.preventDefault();
+    var body;
+    try {
+      body = buildEventBody();
+    } catch (error) {
+      showFormError(error.message);
+      return;
+    }
+
+    els.saveBtn.disabled = true;
+    els.saveBtn.textContent = '正在同步…';
+    showFormError('');
+
+    var request;
+    var editing = state.editingEvent;
+
+    if (!editing) {
+      if (els.recurrence.value === 'weekly') {
+        body.recurrence = weeklyRule(els.startDate.value);
+      }
+      request = apiFetch('/calendars/' + encodeURIComponent(els.calendar.value) + '/events', {
+        method: 'POST',
+        body: body
+      });
+    } else if (editing.recurringEventId && selectedEditScope() === 'series') {
+      if (!state.editingMaster) {
+        showFormError('重複系列尚未讀取完成，請稍等或改選「只改這一次」。');
+        els.saveBtn.disabled = false;
+        els.saveBtn.textContent = '儲存並同步';
+        return;
+      }
+      if (els.recurrence.value !== state.initialRecurrenceValue) {
+        body.recurrence = els.recurrence.value === 'weekly' ?
+          weeklyRule(els.startDate.value) : [];
+      }
+      request = apiFetch(
+        '/calendars/' + encodeURIComponent(editing._calendarId) +
+        '/events/' + encodeURIComponent(editing.recurringEventId),
+        { method: 'PATCH', body: body }
+      );
+    } else {
+      var targetCalendarId = els.calendar.value;
+      var patchPath = '/calendars/' + encodeURIComponent(targetCalendarId) +
+        '/events/' + encodeURIComponent(editing.id);
+      if (!editing.recurringEventId && targetCalendarId !== editing._calendarId) {
+        request = apiFetch(
+          '/calendars/' + encodeURIComponent(editing._calendarId) +
+          '/events/' + encodeURIComponent(editing.id) + '/move' +
+          queryString({ destination: targetCalendarId }),
+          { method: 'POST' }
+        ).then(function () {
+          return apiFetch(patchPath, { method: 'PATCH', body: body });
+        });
+      } else {
+        // 對重複活動的單次發生作 PATCH，Google 會為該次建立例外。
+        request = apiFetch(
+          '/calendars/' + encodeURIComponent(editing._calendarId) +
+          '/events/' + encodeURIComponent(editing.id),
+          { method: 'PATCH', body: body }
+        );
+      }
+    }
+
+    request.then(function () {
+      closeModal();
+      setStatus('活動已儲存並同步到 Google 日曆。');
+      return loadCalendarsAndEvents();
+    }).catch(function (error) {
+      showFormError('儲存失敗：' + (error.message || '請稍後再試。'));
+    }).then(function () {
+      els.saveBtn.disabled = false;
+      els.saveBtn.textContent = '儲存並同步';
+    });
+  }
+
+  function deleteEvent() {
+    var editing = state.editingEvent;
+    if (!editing) { return; }
+    var scope = editing.recurringEventId ? selectedEditScope() : 'single';
+    var message = scope === 'series' ?
+      '確定要刪除整個重複系列嗎？Google 日曆中的所有發生都會被刪除。' :
+      '確定要刪除這個活動嗎？';
+    if (!window.confirm(message)) { return; }
+
+    var eventId = scope === 'series' ? editing.recurringEventId : editing.id;
+    els.deleteBtn.disabled = true;
+    apiFetch(
+      '/calendars/' + encodeURIComponent(editing._calendarId) +
+      '/events/' + encodeURIComponent(eventId),
+      { method: 'DELETE' }
+    ).then(function () {
+      closeModal();
+      setStatus(scope === 'series' ? '整個重複系列已刪除。' : '活動已刪除。');
+      return loadCalendarsAndEvents();
+    }).catch(function (error) {
+      showFormError('刪除失敗：' + (error.message || '請稍後再試。'));
+    }).then(function () {
+      els.deleteBtn.disabled = false;
+    });
+  }
+
+  function bindEvents() {
+    els.loginBtn.addEventListener('click', login);
+    els.logoutBtn.addEventListener('click', logout);
+    els.syncBtn.addEventListener('click', loadCalendarsAndEvents);
+    els.addBtn.addEventListener('click', function () { openCreate(state.selectedDate); });
+
+    els.prevBtn.addEventListener('click', function () {
+      if (state.view === 'month') {
+        state.cursor = addMonths(state.cursor, -1);
+        reloadAfterNavigation();
+      }
+    });
+    els.nextBtn.addEventListener('click', function () {
+      if (state.view === 'month') {
+        state.cursor = addMonths(state.cursor, 1);
+        reloadAfterNavigation();
+      }
+    });
+    els.todayBtn.addEventListener('click', function () {
+      state.cursor = startOfMonth(new Date());
+      state.selectedDate = dateKey(new Date());
+      state.view = 'month';
+      reloadAfterNavigation();
+    });
+    els.monthViewBtn.addEventListener('click', function () {
+      state.view = 'month';
+      reloadAfterNavigation();
+    });
+    els.listViewBtn.addEventListener('click', function () {
+      state.view = 'list';
+      reloadAfterNavigation();
+    });
+
+    els.allDay.addEventListener('change', updateAllDayFields);
+    els.allMembersBtn.addEventListener('click', function () {
+      setParticipants(MEMBERS.map(function (member) { return member.id; }));
+    });
+    Array.prototype.forEach.call(
+      els.form.querySelectorAll('input[name="editScope"]'),
+      function (radio) { radio.addEventListener('change', handleEditScopeChange); }
+    );
+    els.form.addEventListener('submit', saveEvent);
+    els.deleteBtn.addEventListener('click', deleteEvent);
+    $('closeModalBtn').addEventListener('click', closeModal);
+    $('cancelBtn').addEventListener('click', closeModal);
+    els.modal.addEventListener('click', function (event) {
+      if (event.target === els.modal) { closeModal(); }
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !els.modal.classList.contains('hidden')) {
+        closeModal();
+      }
+    });
+  }
+
+  function init() {
+    buildParticipantInputs();
+    bindEvents();
+    if (!isConfigured()) {
+      els.setupNotice.classList.remove('hidden');
+      setStatus('尚未設定 Google Client ID；目前只顯示介面，未有同步任何資料。', true);
+    } else {
+      initTokenClient();
+      setStatus('請使用 Google 登入，以讀取及同步你的日曆。');
+    }
+    renderAll();
+    updateAuthButtons();
+  }
+
+  init();
+}());

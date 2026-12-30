@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#176b5d">
+  <title>家庭日曆</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>家庭日曆</h1>
+      <p class="subtitle">一家五口 · Google 日曆同步</p>
+    </div>
+    <div class="top-actions">
+      <button id="syncBtn" class="btn secondary" type="button" disabled>重新同步</button>
+      <button id="addBtn" class="btn primary" type="button" disabled>＋ 新增活動</button>
+      <button id="loginBtn" class="btn primary" type="button">使用 Google 登入</button>
+      <button id="logoutBtn" class="btn secondary hidden" type="button">登出</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section id="setupNotice" class="notice warning hidden" role="alert">
+      <strong>尚未完成設定：</strong>
+      請先按照 README 建立 Google OAuth Web Client，並將 Client ID 填入
+      <code>config.js</code>。未填寫之前，本頁不會登入或同步任何日曆資料。
+    </section>
+
+    <section id="status" class="notice hidden" aria-live="polite"></section>
+
+    <section class="panel controls" aria-label="日曆控制">
+      <div class="month-nav">
+        <button id="prevBtn" class="btn secondary" type="button" aria-label="上一個月">‹ 上月</button>
+        <h2 id="periodTitle">—</h2>
+        <button id="todayBtn" class="btn secondary" type="button">今日</button>
+        <button id="nextBtn" class="btn secondary" type="button" aria-label="下一個月">下月 ›</button>
+      </div>
+
+      <div class="view-switch" role="group" aria-label="檢視方式">
+        <button id="monthViewBtn" class="btn toggle active" type="button">月曆</button>
+        <button id="listViewBtn" class="btn toggle" type="button">列表（未來 90 日）</button>
+      </div>
+
+      <div>
+        <h3>按家人篩選</h3>
+        <div id="memberFilters" class="chip-row"></div>
+      </div>
+
+      <div>
+        <h3>顯示日曆</h3>
+        <div id="calendarFilters" class="calendar-filters">
+          <p class="muted">登入後會自動列出你帳戶內的全部日曆。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="monthSection" class="panel">
+      <div class="weekday-row" aria-hidden="true">
+        <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+      </div>
+      <div id="monthGrid" class="month-grid"></div>
+      <h3 id="selectedDayTitle" class="selected-title">所選日期</h3>
+      <div id="dayEvents" class="event-list"></div>
+    </section>
+
+    <section id="listSection" class="panel hidden">
+      <h3>未來活動</h3>
+      <div id="listEvents" class="event-list"></div>
+    </section>
+
+    <p class="privacy-note">
+      本頁是公開的靜態網頁，但不會儲存 Google 密碼或長期權杖；日曆資料只會在你登入並授權後，
+      直接由 Google Calendar API 讀取到這部裝置的瀏覽器。
+    </p>
+  </main>
+
+  <div id="eventModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="modalTitle">新增活動</h2>
+        <button id="closeModalBtn" class="icon-btn" type="button" aria-label="關閉">×</button>
+      </div>
+
+      <form id="eventForm">
+        <label>
+          活動名稱
+          <input id="eventTitle" type="text" required autocomplete="off" placeholder="例如：家庭聚餐">
+        </label>
+
+        <label>
+          放入日曆
+          <select id="eventCalendar" required></select>
+        </label>
+
+        <fieldset>
+          <legend>參與家人</legend>
+          <div id="participantInputs" class="participant-grid"></div>
+          <button id="allMembersBtn" class="btn secondary small" type="button">全家一齊</button>
+        </fieldset>
+
+        <label class="checkbox-line">
+          <input id="eventAllDay" type="checkbox">
+          全日活動
+        </label>
+
+        <div class="form-grid">
+          <label>
+            開始日期
+            <input id="eventStartDate" type="date" required>
+          </label>
+          <label id="startTimeWrap">
+            開始時間
+            <input id="eventStartTime" type="time" value="09:00">
+          </label>
+          <label>
+            結束日期
+            <input id="eventEndDate" type="date" required>
+          </label>
+          <label id="endTimeWrap">
+            結束時間
+            <input id="eventEndTime" type="time" value="10:00">
+          </label>
+        </div>
+        <p id="allDayHelp" class="muted hidden">全日活動的結束日期是包含在內的最後一日。</p>
+
+        <label>
+          地點
+          <input id="eventLocation" type="text" autocomplete="off" placeholder="可留空">
+        </label>
+
+        <label>
+          備註
+          <textarea id="eventDescription" rows="4" placeholder="可留空。參與家人會自動寫入「參與者：」標記。"></textarea>
+        </label>
+
+        <label id="recurrenceWrap">
+          重複
+          <select id="eventRecurrence">
+            <option value="">不重複</option>
+            <option value="weekly">每星期</option>
+          </select>
+        </label>
+
+        <fieldset id="editScopeWrap" class="hidden">
+          <legend>這是重複活動，要修改哪一部分？</legend>
+          <label class="radio-line">
+            <input type="radio" name="editScope" value="single" checked>
+            只改這一次
+          </label>
+          <label class="radio-line">
+            <input type="radio" name="editScope" value="series">
+            改整個系列（表單會改為顯示系列的首次日期）
+          </label>
+          <p class="muted">刪除時亦會按照這裡所選範圍處理。</p>
+        </fieldset>
+
+        <p id="formError" class="error hidden" role="alert"></p>
+
+        <div class="modal-actions">
+          <button id="deleteBtn" class="btn danger hidden" type="button">刪除活動</button>
+          <span class="spacer"></span>
+          <button id="cancelBtn" class="btn secondary" type="button">取消</button>
+          <button id="saveBtn" class="btn primary" type="submit">儲存並同步</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
