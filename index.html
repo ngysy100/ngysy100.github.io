@@ -38,9 +38,11 @@
         <button id="nextBtn" class="btn secondary" type="button" aria-label="下一個月">下月 ›</button>
       </div>
 
-      <div class="view-switch" role="group" aria-label="檢視方式">
-        <button id="monthViewBtn" class="btn toggle active" type="button">月曆</button>
-        <button id="listViewBtn" class="btn toggle" type="button">列表（未來 90 日）</button>
+      <div class="view-switch" role="group" aria-label="顯示模式">
+        <button id="monthViewBtn" class="btn toggle active" type="button" aria-pressed="true">月</button>
+        <button id="weekViewBtn" class="btn toggle" type="button" aria-pressed="false">周</button>
+        <button id="dayViewBtn" class="btn toggle" type="button" aria-pressed="false">日</button>
+        <button id="listViewBtn" class="btn toggle" type="button" aria-pressed="false">列表</button>
       </div>
 
       <div>
@@ -65,8 +67,20 @@
       <div id="dayEvents" class="event-list"></div>
     </section>
 
+    <section id="weekSection" class="panel hidden">
+      <div class="week-scroll">
+        <div id="weekGrid" class="week-grid"></div>
+      </div>
+      <p class="muted week-hint">點選日期可選定該日；點選活動可查看及編輯。畫面較窄時可左右捲動。</p>
+    </section>
+
+    <section id="daySection" class="panel hidden">
+      <h3 id="dayViewTitle" class="selected-title day-view-title">所選日期</h3>
+      <div id="dayViewEvents" class="event-list"></div>
+    </section>
+
     <section id="listSection" class="panel hidden">
-      <h3>未來活動</h3>
+      <h3 id="listTitle">未來活動</h3>
       <div id="listEvents" class="event-list"></div>
     </section>
 

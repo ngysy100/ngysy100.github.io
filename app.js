@@ -50,14 +50,22 @@
     todayBtn: $('todayBtn'),
     periodTitle: $('periodTitle'),
     monthViewBtn: $('monthViewBtn'),
+    weekViewBtn: $('weekViewBtn'),
+    dayViewBtn: $('dayViewBtn'),
     listViewBtn: $('listViewBtn'),
     memberFilters: $('memberFilters'),
     calendarFilters: $('calendarFilters'),
     monthSection: $('monthSection'),
+    weekSection: $('weekSection'),
+    daySection: $('daySection'),
     listSection: $('listSection'),
     monthGrid: $('monthGrid'),
+    weekGrid: $('weekGrid'),
     selectedDayTitle: $('selectedDayTitle'),
     dayEvents: $('dayEvents'),
+    dayViewTitle: $('dayViewTitle'),
+    dayViewEvents: $('dayViewEvents'),
+    listTitle: $('listTitle'),
     listEvents: $('listEvents'),
     modal: $('eventModal'),
     modalTitle: $('modalTitle'),
@@ -109,9 +117,37 @@
     return new Date(date.getFullYear(), date.getMonth() + months, 1);
   }
 
+  function addMonthsToDate(date, months) {
+    var targetMonth = new Date(date.getFullYear(), date.getMonth() + months, 1);
+    var lastDay = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0).getDate();
+    return new Date(targetMonth.getFullYear(), targetMonth.getMonth(),
+      Math.min(date.getDate(), lastDay));
+  }
+
+  function startOfWeek(date) {
+    return addDays(date, -date.getDay());
+  }
+
   function formatDate(date) {
     return date.getFullYear() + '年' + (date.getMonth() + 1) + '月' + date.getDate() + '日（' +
       WEEKDAY_NAMES[date.getDay()] + '）';
+  }
+
+  function formatDateWithWeekday(date) {
+    return date.getFullYear() + '年' + (date.getMonth() + 1) + '月' + date.getDate() + '日' +
+      WEEKDAY_NAMES[date.getDay()];
+  }
+
+  function formatShortDate(date) {
+    return (date.getMonth() + 1) + '月' + date.getDate() + '日';
+  }
+
+  function formatWeekTitle(start, end) {
+    if (start.getFullYear() !== end.getFullYear()) {
+      return start.getFullYear() + '年' + formatShortDate(start) + '–' +
+        end.getFullYear() + '年' + formatShortDate(end);
+    }
+    return start.getFullYear() + '年' + formatShortDate(start) + '–' + formatShortDate(end);
   }
 
   function formatTime(date) {
@@ -213,6 +249,30 @@
     var diff = eventStart(a).getTime() - eventStart(b).getTime();
     if (diff !== 0) { return diff; }
     return String(a.summary || '').localeCompare(String(b.summary || ''), 'zh-Hant-HK');
+  }
+
+  function compareDayEvents(a, b) {
+    if (isAllDay(a) && !isAllDay(b)) { return -1; }
+    if (!isAllDay(a) && isAllDay(b)) { return 1; }
+    return compareEvents(a, b);
+  }
+
+  function eventsOn(key, events) {
+    return events.filter(function (event) {
+      return eventOccursOn(event, key);
+    }).sort(compareDayEvents);
+  }
+
+  function compactEventTimeText(event, key) {
+    var start = eventStart(event);
+    var end = eventEnd(event);
+    if (isAllDay(event)) { return '全日'; }
+    if (dateKey(start) === key && dateKey(end) === key) {
+      return formatTime(start) + '–' + formatTime(end);
+    }
+    if (dateKey(start) === key) { return formatTime(start) + ' 開始'; }
+    if (dateKey(end) === key) { return '至 ' + formatTime(end); }
+    return '全日進行';
   }
 
   function setStatus(message, isError) {
@@ -366,9 +426,16 @@
   }
 
   function currentRange() {
+    var selected = parseDateKey(state.selectedDate);
     if (state.view === 'list') {
-      var today = parseDateKey(dateKey(new Date()));
-      return { start: today, end: addDays(today, 90) };
+      return { start: selected, end: addDays(selected, 90) };
+    }
+    if (state.view === 'week') {
+      var weekStart = startOfWeek(selected);
+      return { start: weekStart, end: addDays(weekStart, 7) };
+    }
+    if (state.view === 'day') {
+      return { start: selected, end: addDays(selected, 1) };
     }
     var first = startOfMonth(state.cursor);
     var gridStart = addDays(first, -first.getDay());
@@ -524,6 +591,74 @@
     return found;
   }
 
+  function weekEventHtml(event, key) {
+    var names = participantNames(event._participants).join('、');
+    return '<button type="button" class="week-event" data-event-id="' + escapeHtml(event.id) +
+      '" data-calendar-id="' + escapeHtml(event._calendarId) +
+      '" style="border-left-color:' + escapeHtml(event._calendarColor) + '">' +
+      '<span class="week-event-time">' + escapeHtml(compactEventTimeText(event, key)) + '</span>' +
+      '<strong>' + escapeHtml(event.summary || '（無標題）') + '</strong>' +
+      '<span class="week-event-meta">' + escapeHtml(names || '未指定參與者') + ' · ' +
+        escapeHtml(event._calendarName) + '</span>' +
+      (event.location ? '<span class="week-event-meta">' + escapeHtml(event.location) + '</span>' : '') +
+      '</button>';
+  }
+
+  function renderWeek() {
+    var selected = parseDateKey(state.selectedDate);
+    var weekStart = startOfWeek(selected);
+    var weekEnd = addDays(weekStart, 6);
+    var events = filteredEvents();
+    var todayKey = dateKey(new Date());
+    var html = '';
+    var i;
+
+    els.periodTitle.textContent = formatWeekTitle(weekStart, weekEnd);
+
+    for (i = 0; i < 7; i += 1) {
+      var day = addDays(weekStart, i);
+      var key = dateKey(day);
+      var dayEvents = eventsOn(key, events);
+      var classes = 'week-day';
+      if (key === todayKey) { classes += ' today'; }
+      if (key === state.selectedDate) { classes += ' selected'; }
+
+      html += '<div class="' + classes + '">' +
+        '<button type="button" class="week-day-head" data-week-date="' + key +
+        '" aria-label="選定' + escapeHtml(formatDateWithWeekday(day)) + '">' +
+        '<span class="weekday-name">' + WEEKDAY_NAMES[day.getDay()] + '</span>' +
+        '<span class="week-date">' + (day.getMonth() + 1) + '月' + day.getDate() + '日</span>' +
+        '</button>';
+      if (dayEvents.length) {
+        html += dayEvents.map(function (event) { return weekEventHtml(event, key); }).join('');
+      } else {
+        html += '<div class="week-empty">冇活動</div>';
+      }
+      html += '</div>';
+    }
+    els.weekGrid.innerHTML = html;
+
+    Array.prototype.forEach.call(els.weekGrid.querySelectorAll('[data-week-date]'), function (button) {
+      button.addEventListener('click', function () {
+        state.selectedDate = button.getAttribute('data-week-date');
+        state.cursor = startOfMonth(parseDateKey(state.selectedDate));
+        renderAll();
+      });
+    });
+    bindEventCards(els.weekGrid);
+  }
+
+  function renderDay() {
+    var selected = parseDateKey(state.selectedDate);
+    var dayEvents = eventsOn(state.selectedDate, filteredEvents());
+    els.periodTitle.textContent = formatDateWithWeekday(selected);
+    els.dayViewTitle.textContent = formatDate(selected) + '的活動';
+    els.dayViewEvents.innerHTML = dayEvents.length ?
+      dayEvents.map(eventCardHtml).join('') :
+      '<div class="empty">這一日冇活動，或者冇符合目前篩選的活動。</div>';
+    bindEventCards(els.dayViewEvents);
+  }
+
   function renderMonth() {
     var year = state.cursor.getFullYear();
     var month = state.cursor.getMonth();
@@ -538,7 +673,7 @@
     for (var i = 0; i < 42; i += 1) {
       var day = addDays(gridStart, i);
       var key = dateKey(day);
-      var dayEvents = events.filter(function (event) { return eventOccursOn(event, key); });
+      var dayEvents = eventsOn(key, events);
       var classes = 'day-cell';
       if (day.getMonth() !== month) { classes += ' other-month'; }
       if (key === todayKey) { classes += ' today'; }
@@ -566,9 +701,7 @@
     });
 
     els.selectedDayTitle.textContent = formatDate(parseDateKey(state.selectedDate));
-    var selectedEvents = events.filter(function (event) {
-      return eventOccursOn(event, state.selectedDate);
-    });
+    var selectedEvents = eventsOn(state.selectedDate, events);
     els.dayEvents.innerHTML = selectedEvents.length ?
       selectedEvents.map(eventCardHtml).join('') :
       '<div class="empty">這一日沒有符合篩選的活動。</div>';
@@ -576,24 +709,56 @@
   }
 
   function renderList() {
-    els.periodTitle.textContent = '未來 90 日';
+    var start = parseDateKey(state.selectedDate);
+    var end = addDays(start, 89);
     var events = filteredEvents();
+    els.periodTitle.textContent = formatWeekTitle(start, end);
+    els.listTitle.textContent = formatDate(start) + '起未來 90 日的活動';
     els.listEvents.innerHTML = events.length ?
       events.map(eventCardHtml).join('') :
-      '<div class="empty">未來 90 日沒有符合篩選的活動。</div>';
+      '<div class="empty">這 90 日沒有符合篩選的活動。</div>';
     bindEventCards(els.listEvents);
+  }
+
+  function updateViewControls() {
+    var labels = {
+      month: { prev: '‹ 上月', next: '下月 ›', prevLabel: '上一個月', nextLabel: '下一個月' },
+      week: { prev: '‹ 上周', next: '下周 ›', prevLabel: '上一星期', nextLabel: '下一星期' },
+      day: { prev: '‹ 前一日', next: '後一日 ›', prevLabel: '前一日', nextLabel: '後一日' },
+      list: { prev: '‹ 前一日', next: '後一日 ›', prevLabel: '列表開始日期前一日', nextLabel: '列表開始日期後一日' }
+    };
+    var label = labels[state.view] || labels.month;
+
+    els.monthSection.classList.toggle('hidden', state.view !== 'month');
+    els.weekSection.classList.toggle('hidden', state.view !== 'week');
+    els.daySection.classList.toggle('hidden', state.view !== 'day');
+    els.listSection.classList.toggle('hidden', state.view !== 'list');
+
+    els.monthViewBtn.classList.toggle('active', state.view === 'month');
+    els.weekViewBtn.classList.toggle('active', state.view === 'week');
+    els.dayViewBtn.classList.toggle('active', state.view === 'day');
+    els.listViewBtn.classList.toggle('active', state.view === 'list');
+    els.monthViewBtn.setAttribute('aria-pressed', state.view === 'month' ? 'true' : 'false');
+    els.weekViewBtn.setAttribute('aria-pressed', state.view === 'week' ? 'true' : 'false');
+    els.dayViewBtn.setAttribute('aria-pressed', state.view === 'day' ? 'true' : 'false');
+    els.listViewBtn.setAttribute('aria-pressed', state.view === 'list' ? 'true' : 'false');
+
+    els.prevBtn.disabled = false;
+    els.nextBtn.disabled = false;
+    els.prevBtn.textContent = label.prev;
+    els.nextBtn.textContent = label.next;
+    els.prevBtn.setAttribute('aria-label', label.prevLabel);
+    els.nextBtn.setAttribute('aria-label', label.nextLabel);
   }
 
   function renderAll() {
     renderMemberFilters();
     renderCalendarFilters();
-    els.monthSection.classList.toggle('hidden', state.view !== 'month');
-    els.listSection.classList.toggle('hidden', state.view !== 'list');
-    els.monthViewBtn.classList.toggle('active', state.view === 'month');
-    els.listViewBtn.classList.toggle('active', state.view === 'list');
-    els.prevBtn.disabled = state.view !== 'month';
-    els.nextBtn.disabled = state.view !== 'month';
-    if (state.view === 'month') { renderMonth(); } else { renderList(); }
+    updateViewControls();
+    if (state.view === 'week') { renderWeek(); }
+    else if (state.view === 'day') { renderDay(); }
+    else if (state.view === 'list') { renderList(); }
+    else { renderMonth(); }
     updateAuthButtons();
   }
 
@@ -944,32 +1109,37 @@
     els.syncBtn.addEventListener('click', loadCalendarsAndEvents);
     els.addBtn.addEventListener('click', function () { openCreate(state.selectedDate); });
 
-    els.prevBtn.addEventListener('click', function () {
+    function movePeriod(direction) {
+      var selected = parseDateKey(state.selectedDate);
       if (state.view === 'month') {
-        state.cursor = addMonths(state.cursor, -1);
-        reloadAfterNavigation();
+        selected = addMonthsToDate(selected, direction);
+      } else if (state.view === 'week') {
+        selected = addDays(selected, direction * 7);
+      } else {
+        selected = addDays(selected, direction);
       }
-    });
-    els.nextBtn.addEventListener('click', function () {
-      if (state.view === 'month') {
-        state.cursor = addMonths(state.cursor, 1);
-        reloadAfterNavigation();
-      }
-    });
+      state.selectedDate = dateKey(selected);
+      state.cursor = startOfMonth(selected);
+      reloadAfterNavigation();
+    }
+
+    function setView(view) {
+      state.view = view;
+      state.cursor = startOfMonth(parseDateKey(state.selectedDate));
+      reloadAfterNavigation();
+    }
+
+    els.prevBtn.addEventListener('click', function () { movePeriod(-1); });
+    els.nextBtn.addEventListener('click', function () { movePeriod(1); });
     els.todayBtn.addEventListener('click', function () {
       state.cursor = startOfMonth(new Date());
       state.selectedDate = dateKey(new Date());
-      state.view = 'month';
       reloadAfterNavigation();
     });
-    els.monthViewBtn.addEventListener('click', function () {
-      state.view = 'month';
-      reloadAfterNavigation();
-    });
-    els.listViewBtn.addEventListener('click', function () {
-      state.view = 'list';
-      reloadAfterNavigation();
-    });
+    els.monthViewBtn.addEventListener('click', function () { setView('month'); });
+    els.weekViewBtn.addEventListener('click', function () { setView('week'); });
+    els.dayViewBtn.addEventListener('click', function () { setView('day'); });
+    els.listViewBtn.addEventListener('click', function () { setView('list'); });
 
     els.allDay.addEventListener('change', updateAllDayFields);
     els.allMembersBtn.addEventListener('click', function () {

@@ -106,8 +106,15 @@ code { word-break: break-all; }
   gap: 12px;
 }
 .month-nav h2 { margin: 0; font-size: 30px; text-align: center; }
-.view-switch { display: -webkit-flex; display: flex; gap: 10px; margin-top: 16px; }
-.view-switch .btn { -webkit-flex: 1; flex: 1; }
+.view-switch {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.view-switch .btn { -webkit-flex: 1 1 110px; flex: 1 1 110px; font-size: 20px; }
 
 .chip-row, .calendar-filters {
   display: -webkit-flex;
@@ -213,6 +220,63 @@ code { word-break: break-all; }
 .participants { margin-top: 7px; font-weight: 700; color: #176b5d; }
 .empty { padding: 22px; border: 1px dashed #b8d8cd; border-radius: 14px; color: #5b6d67; text-align: center; }
 .privacy-note { color: #5b6d67; padding: 0 4px 24px; }
+.day-view-title { margin-top: 0; }
+
+.week-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 8px;
+}
+.week-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(148px, 1fr));
+  min-width: 1036px;
+  border-top: 1px solid #d9e4df;
+  border-left: 1px solid #d9e4df;
+}
+.week-day {
+  min-height: 280px;
+  padding: 8px;
+  border-right: 1px solid #d9e4df;
+  border-bottom: 1px solid #d9e4df;
+  background: #fff;
+}
+.week-day.today { box-shadow: inset 0 0 0 3px #f2b705; }
+.week-day.selected { background: #e8f3ef; box-shadow: inset 0 0 0 3px #176b5d; }
+.week-day-head {
+  display: block;
+  width: 100%;
+  min-height: 58px;
+  margin: 0 0 10px;
+  padding: 7px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: #f3f6f4;
+  color: #176b5d;
+  cursor: pointer;
+  font-weight: 800;
+  text-align: center;
+}
+.week-day-head .weekday-name { display: block; font-size: 16px; }
+.week-day-head .week-date { display: block; font-size: 22px; line-height: 1.2; }
+.week-event {
+  display: block;
+  width: 100%;
+  margin: 0 0 9px;
+  padding: 10px;
+  border: 1px solid #d9e4df;
+  border-left: 7px solid #176b5d;
+  border-radius: 11px;
+  background: #fff;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.week-event strong { display: block; font-size: 17px; line-height: 1.3; }
+.week-event-time { display: block; margin-bottom: 3px; color: #176b5d; font-weight: 800; }
+.week-event-meta { display: block; margin-top: 4px; color: #43564f; font-size: 15px; line-height: 1.35; }
+.week-empty { padding: 14px 4px; color: #84948e; text-align: center; }
+.week-hint { margin: 10px 0 0; }
 
 .modal {
   position: fixed;
@@ -316,7 +380,10 @@ legend { padding: 0 7px; font-weight: 800; }
   .day-cell { min-height: 92px; padding: 5px; }
   .mini-event { font-size: 12px; padding: 3px 4px; }
   .day-number { font-size: 17px; }
-  .month-nav h2 { font-size: 24px; }
+  .month-nav { -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+  .month-nav h2 { -webkit-flex: 1 1 100%; flex: 1 1 100%; -webkit-order: -1; order: -1; font-size: 24px; }
+  .month-nav .btn { -webkit-flex: 1; flex: 1; padding: 10px 8px; }
+  .week-day { min-height: 230px; }
   .participant-grid { grid-template-columns: 1fr 1fr; }
   .form-grid { grid-template-columns: 1fr; }
   .modal { padding: 8px; }
