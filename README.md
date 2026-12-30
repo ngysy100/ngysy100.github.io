@@ -111,3 +111,25 @@ Authorized JavaScript origins 未填寫、填錯用戶名，或錯誤地加入�
 - 修改重複活動時不可同時搬到另一日曆；普通活動可以搬移。
 - 本 app 沒有後台伺服器，不會在關閉頁面後自動同步；開啟或按「重新同步」時才讀取最新資料。
 - Google 登入權杖過期後需要重新登入。
+
+## 公開唯讀模式（Google Apps Script，可選）
+
+唔想每次登入先睇到日曆，可啟用公開唯讀模式：
+
+1. 用擁有家庭日曆的 Google 帳戶開啟 [Google Apps Script](https://script.google.com/)，
+   建立新專案，將 `apps-script/Code.gs` 全部內容貼入並儲存。
+2. 在「專案設定」將時區設為 `Asia/Hong_Kong`。
+3. 「部署」→「新增部署作業」→ 類型「網頁應用程式」；
+   「執行身分」選「我」，「誰可以存取」選「任何人」，部署並授權讀取日曆。
+4. 複製產生的 `https://script.google.com/macros/s/……/exec` URL，
+   填入 `config.js` 的 `APPS_SCRIPT_URL`，再重新發布網頁。
+
+啟用後訪客唔使登入就睇到全部日曆（月／周／日／列表、篩選、Day 顯示照常），
+但不能新增、修改或刪除；要編輯仍然要使用 Google 登入。
+Code.gs 只有讀取功能，沒有任何寫入程式碼。
+
+⚠️ 私隱警告：存取權是「任何人」，任何攞到部署 URL 的人都可以讀取
+部署者所有日曆的活動（標題、描述、地點）。請勿公開分享條 URL；
+如需停止公開，在 Apps Script「管理部署作業」封存部署即可。
+將 `config.js` 的 `APPS_SCRIPT_URL` 改回空字串亦可停用網頁的唯讀載入，
+但 Apps Script 部署本身要封存先完全截斷。

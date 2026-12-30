@@ -5,6 +5,8 @@
   var CLIENT_ID = String(CONFIG.googleClientId || '').trim();
   var DEFAULT_CALENDAR_NAME = CONFIG.defaultCalendarName || '家庭活動';
   var TIME_ZONE = CONFIG.timeZone || 'Asia/Hong_Kong';
+  // Apps Script 公開唯讀模式 URL（config.js 填了先啟用；留空即必須登入）。
+  var APPS_SCRIPT_URL = String(CONFIG.APPS_SCRIPT_URL || CONFIG.appsScriptUrl || '').trim();
   var SCOPES = [
     'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
     'https://www.googleapis.com/auth/calendar.events'
@@ -77,7 +79,8 @@
     editingEvent: null,
     editingMaster: null,
     initialRecurrenceValue: '',
-    loading: false
+    loading: false,
+    publicRequestSeq: 0
   };
 
   function $(id) { return document.getElementById(id); }
@@ -400,12 +403,23 @@
       CLIENT_ID.indexOf('.apps.googleusercontent.com') !== -1;
   }
 
+  function hasPublicReadOnly() {
+    return !!APPS_SCRIPT_URL;
+  }
+
+  // 公開唯讀模式：已設定 Apps Script URL 而又未登入。
+  // 唯讀時可瀏覽及篩選，但新增／編輯／刪除要先 Google 登入。
+  function isReadOnly() {
+    return hasPublicReadOnly() && !state.accessToken;
+  }
+
   function updateAuthButtons() {
     var loggedIn = !!state.accessToken;
     els.loginBtn.classList.toggle('hidden', loggedIn);
     els.logoutBtn.classList.toggle('hidden', !loggedIn);
-    els.syncBtn.disabled = !loggedIn || state.loading;
+    els.syncBtn.disabled = (!loggedIn && !hasPublicReadOnly()) || state.loading;
     els.addBtn.disabled = !loggedIn || state.loading || !state.calendars.length;
+    els.addBtn.title = isReadOnly() ? '公開唯讀模式：要新增活動請先使用 Google 登入' : '';
     els.loginBtn.disabled = !isConfigured();
   }
 
@@ -462,15 +476,21 @@
   function logout() {
     var token = state.accessToken;
     state.accessToken = '';
+    if (token && window.google && window.google.accounts && window.google.accounts.oauth2) {
+      window.google.accounts.oauth2.revoke(token, function () {});
+    }
+    if (hasPublicReadOnly()) {
+      // 登出後回復公開唯讀模式，繼續顯示日曆。
+      setStatus('已登出，回復公開唯讀模式。');
+      loadPublicCalendarsAndEvents();
+      return;
+    }
     state.calendars = [];
     state.events = [];
     state.visibleCalendarIds = {};
     renderAll();
     updateAuthButtons();
     setStatus('已登出，這部裝置不再保留登入權杖。');
-    if (token && window.google && window.google.accounts && window.google.accounts.oauth2) {
-      window.google.accounts.oauth2.revoke(token, function () {});
-    }
   }
 
   function apiFetch(path, options) {
@@ -620,6 +640,112 @@
     });
   }
 
+  // ---- 公開唯讀模式（Apps Script JSONP）----
+  // 用 <script> 載入避開 CORS；callback 名稱每次不同，避免快取同衝突。
+  function loadPublicJsonp(range, callback) {
+    var seq = ++state.publicRequestSeq;
+    var callbackName = '__familyCalendarJsonp' + seq + '_' +
+      Math.floor(Math.random() * 1000000000);
+    var separator = APPS_SCRIPT_URL.indexOf('?') === -1 ? '?' : '&';
+    var url = APPS_SCRIPT_URL + separator +
+      'start=' + encodeURIComponent(dateKey(range.start)) +
+      '&end=' + encodeURIComponent(dateKey(range.end)) +
+      '&callback=' + encodeURIComponent(callbackName);
+    var script = document.createElement('script');
+    var finished = false;
+
+    function cleanup() {
+      if (script.parentNode) { script.parentNode.removeChild(script); }
+      try { delete window[callbackName]; } catch (ignore) { window[callbackName] = undefined; }
+    }
+    function finish(error, data) {
+      if (finished) { return; }
+      finished = true;
+      window.clearTimeout(timer);
+      cleanup();
+      // 只接受最新一次請求的回應，舊請求遲到就忽略。
+      if (seq !== state.publicRequestSeq) { return; }
+      callback(error, data);
+    }
+
+    var timer = window.setTimeout(function () {
+      finish(new Error('公開唯讀資料載入逾時，請檢查網絡後按「重新同步」。'));
+    }, 30000);
+
+    window[callbackName] = function (data) { finish(null, data); };
+    script.onerror = function () {
+      finish(new Error('未能載入公開唯讀資料，請稍後按「重新同步」再試。'));
+    };
+    script.src = url;
+    document.getElementsByTagName('head')[0].appendChild(script);
+  }
+
+  // 將 Apps Script 格式轉成現有 render 邏輯用的 Google Calendar API 形狀。
+  function normalizePublicData(data) {
+    var calendars = (data.calendars || []).map(function (calendar) {
+      return {
+        id: calendar.id,
+        summary: calendar.name || '未命名日曆',
+        backgroundColor: calendar.color || '#176b5d',
+        selected: true
+      };
+    });
+    var calendarById = {};
+    calendars.forEach(function (calendar) { calendarById[calendar.id] = calendar; });
+
+    var events = (data.events || []).map(function (item, index) {
+      var calendar = calendarById[item.calendarId] || {};
+      var event = {
+        // 重複活動每次發生的 id 可能相同，加開始時間同序號確保唯一。
+        id: String(item.id || 'public-event') + '|' + item.start + '|' + index,
+        summary: item.summary || '',
+        description: item.description || '',
+        location: item.location || '',
+        start: item.allDay ? { date: item.start } : { dateTime: item.start },
+        end: item.allDay ? { date: item.end } : { dateTime: item.end },
+        _calendarId: item.calendarId,
+        _calendarName: calendar.summary || '未命名日曆',
+        _calendarColor: item.color || calendar.backgroundColor || '#176b5d',
+        _readOnly: true,
+        _recurring: !!item.recurring
+      };
+      event._participants = parseParticipants(event);
+      return event;
+    });
+    events.sort(compareEvents);
+    return { calendars: calendars, events: events };
+  }
+
+  function loadPublicCalendarsAndEvents() {
+    if (!hasPublicReadOnly() || state.accessToken) { return; }
+    state.loading = true;
+    updateAuthButtons();
+    setStatus('公開唯讀模式：正在載入日曆…');
+    els.status.className += ' readonly-notice';
+    loadPublicJsonp(currentRange(), function (error, data) {
+      state.loading = false;
+      if (error || !data || data.error) {
+        setStatus('公開唯讀模式載入失敗：' +
+          (error ? error.message : (data && data.error) || '請稍後再試。'), true);
+        updateAuthButtons();
+        renderAll();
+        return;
+      }
+      var normalized = normalizePublicData(data);
+      state.calendars = normalized.calendars;
+      state.events = normalized.events;
+      state.calendars.forEach(function (calendar) {
+        if (state.visibleCalendarIds[calendar.id] === undefined) {
+          state.visibleCalendarIds[calendar.id] = true;
+        }
+      });
+      setStatus('公開唯讀模式：已讀取 ' + state.calendars.length + ' 個日曆、' +
+        state.events.length + ' 項活動。唔使登入就睇到；要新增或修改活動，請先使用 Google 登入。');
+      els.status.className += ' readonly-notice';
+      renderAll();
+    });
+  }
+
   function filteredEvents() {
     return state.events.filter(function (event) {
       if (!state.visibleCalendarIds[event._calendarId]) { return false; }
@@ -651,7 +777,9 @@
 
   function renderCalendarFilters() {
     if (!state.calendars.length) {
-      els.calendarFilters.innerHTML = '<p class="muted">登入後會自動列出你帳戶內的全部日曆。</p>';
+      els.calendarFilters.innerHTML = '<p class="muted">' +
+        (hasPublicReadOnly() ? '正在載入公開唯讀日曆…' :
+          '登入後會自動列出你帳戶內的全部日曆。') + '</p>';
       return;
     }
     els.calendarFilters.innerHTML = state.calendars.map(function (calendar) {
@@ -688,6 +816,10 @@
   function bindEventCards(container) {
     Array.prototype.forEach.call(container.querySelectorAll('[data-event-id]'), function (card) {
       card.addEventListener('click', function () {
+        if (isReadOnly()) {
+          setStatus('公開唯讀模式：活動只供查看。要修改或刪除，請先使用 Google 登入。');
+          return;
+        }
         var event = findEvent(card.getAttribute('data-calendar-id'), card.getAttribute('data-event-id'));
         if (event) { openEdit(event); }
       });
@@ -885,6 +1017,10 @@
 
   function reloadAfterNavigation() {
     renderAll();
+    if (!state.accessToken && hasPublicReadOnly()) {
+      loadPublicCalendarsAndEvents();
+      return;
+    }
     if (state.accessToken) {
       state.loading = true;
       updateAuthButtons();
@@ -995,6 +1131,10 @@
   }
 
   function openCreate(date) {
+    if (!state.accessToken) {
+      setStatus('公開唯讀模式：要新增活動，請先使用 Google 登入。', true);
+      return;
+    }
     if (!state.calendars.length) {
       setStatus('請先登入並同步日曆。', true);
       return;
@@ -1029,6 +1169,10 @@
   }
 
   function openEdit(event) {
+    if (!state.accessToken) {
+      setStatus('公開唯讀模式：要修改活動，請先使用 Google 登入。', true);
+      return;
+    }
     state.editingEvent = event;
     state.editingMaster = null;
     els.modalTitle.textContent = '修改活動';
@@ -1227,7 +1371,10 @@
   function bindEvents() {
     els.loginBtn.addEventListener('click', login);
     els.logoutBtn.addEventListener('click', logout);
-    els.syncBtn.addEventListener('click', loadCalendarsAndEvents);
+    els.syncBtn.addEventListener('click', function () {
+      if (state.accessToken) { loadCalendarsAndEvents(); }
+      else { loadPublicCalendarsAndEvents(); }
+    });
     els.addBtn.addEventListener('click', function () { openCreate(state.selectedDate); });
 
     function movePeriod(direction) {
@@ -1287,15 +1434,18 @@
   function init() {
     buildParticipantInputs();
     bindEvents();
-    if (!isConfigured()) {
+    if (isConfigured()) { initTokenClient(); }
+    renderAll();
+    updateAuthButtons();
+    if (hasPublicReadOnly()) {
+      // 公開唯讀模式：唔使登入，載入即顯示。
+      loadPublicCalendarsAndEvents();
+    } else if (!isConfigured()) {
       els.setupNotice.classList.remove('hidden');
       setStatus('尚未設定 Google Client ID；目前只顯示介面，未有同步任何資料。', true);
     } else {
-      initTokenClient();
       setStatus('請使用 Google 登入，以讀取及同步你的日曆。');
     }
-    renderAll();
-    updateAuthButtons();
   }
 
   init();

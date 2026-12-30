@@ -76,6 +76,8 @@ button, input, select, textarea { font: inherit; max-width: 100%; }
 }
 .notice.warning { background: #fff4d6; border-color: #e7c766; }
 .notice.error-notice { background: #fde8e8; border-color: #efaaaa; }
+/* 公開唯讀模式狀態提示：藍色底，與一般同步訊息區分 */
+.notice.readonly-notice { background: #e7eefc; border-color: #a9bde8; }
 code { word-break: break-all; }
 
 .btn {
