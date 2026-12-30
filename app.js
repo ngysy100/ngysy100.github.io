@@ -622,6 +622,7 @@
       var key = dateKey(day);
       var dayEvents = eventsOn(key, events);
       var classes = 'week-day';
+      if (day.getDay() === 0) { classes += ' sunday'; }
       if (key === todayKey) { classes += ' today'; }
       if (key === state.selectedDate) { classes += ' selected'; }
 
@@ -655,6 +656,8 @@
     var dayEvents = eventsOn(state.selectedDate, filteredEvents());
     els.periodTitle.textContent = formatDateWithWeekday(selected);
     els.dayViewTitle.textContent = formatDate(selected) + '的活動';
+    els.dayViewTitle.className = 'selected-title day-view-title' +
+      (selected.getDay() === 0 ? ' sunday' : '');
     els.dayViewEvents.innerHTML = dayEvents.length ?
       dayEvents.map(eventCardHtml).join('') :
       '<div class="empty">這一日冇活動，或者冇符合目前篩選的活動。</div>';
@@ -677,6 +680,7 @@
       var key = dateKey(day);
       var dayEvents = eventsOn(key, events);
       var classes = 'day-cell';
+      if (day.getDay() === 0) { classes += ' sunday'; }
       if (day.getMonth() !== month) { classes += ' other-month'; }
       if (key === todayKey) { classes += ' today'; }
       if (key === state.selectedDate) { classes += ' selected'; }
@@ -703,6 +707,8 @@
     });
 
     els.selectedDayTitle.textContent = formatDate(parseDateKey(state.selectedDate));
+    els.selectedDayTitle.className = 'selected-title' +
+      (parseDateKey(state.selectedDate).getDay() === 0 ? ' sunday' : '');
     var selectedEvents = eventsOn(state.selectedDate, events);
     els.dayEvents.innerHTML = selectedEvents.length ?
       selectedEvents.map(eventCardHtml).join('') :

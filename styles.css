@@ -169,6 +169,7 @@ code { word-break: break-all; }
   font-weight: 800;
   color: #176b5d;
 }
+.weekday-row span.sunday { color: #b3261e; }
 .month-grid {
   border-top: 1px solid #d9e4df;
   border-left: 1px solid #d9e4df;
@@ -189,6 +190,11 @@ code { word-break: break-all; }
 .day-cell.other-month { background: #f7f9f8; color: #84948e; }
 .day-cell.today { box-shadow: inset 0 0 0 3px #f2b705; }
 .day-cell.selected { background: #e8f3ef; box-shadow: inset 0 0 0 3px #176b5d; }
+.day-cell.sunday { background: #fff1f0; }
+.day-cell.sunday .day-number { color: #b3261e; }
+.day-cell.sunday.other-month { background: #fdf4f3; }
+.day-cell.sunday.other-month .day-number { color: #a84a44; }
+.day-cell.sunday.selected { background: #fbe9e7; }
 .day-number { display: block; margin-bottom: 6px; font-size: 20px; font-weight: 800; }
 .mini-event {
   display: block;
@@ -204,6 +210,7 @@ code { word-break: break-all; }
 }
 .more-events { display: block; font-size: 14px; color: #5b6d67; font-weight: 700; }
 .selected-title { margin: 24px 0 12px; font-size: 24px; }
+.selected-title.sunday { color: #b3261e; }
 
 .event-list { display: grid; gap: 12px; }
 .event-card {
@@ -245,6 +252,9 @@ code { word-break: break-all; }
 }
 .week-day.today { box-shadow: inset 0 0 0 3px #f2b705; }
 .week-day.selected { background: #e8f3ef; box-shadow: inset 0 0 0 3px #176b5d; }
+.week-day.sunday { background: #fff1f0; }
+.week-day.sunday.selected { background: #fbe9e7; }
+.week-day.sunday .week-day-head { background: #fde3e0; color: #b3261e; }
 .week-day-head {
   display: block;
   width: 100%;
