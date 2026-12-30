@@ -7,7 +7,7 @@ button{font-family:inherit;cursor:pointer;border:none;border-radius:16px;backgro
 .btn{padding:8px 14px;font-size:16px;font-weight:bold}
 .grid{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-justify-content:center;justify-content:center;-webkit-align-content:center;align-content:center;-webkit-flex:1;flex:1}
 .card{width:30%;max-width:190px;margin:5px;padding:10px 4px;text-align:center;font-size:17px;font-weight:bold}
-.card .ic{font-size:44px;display:block;line-height:1.15}
+.card .ic{font-size:56px;display:block;line-height:1.15}
 .friends{text-align:center;font-size:15px;background:rgba(255,255,255,.75);border-radius:14px;padding:5px}
 .friends .f{font-size:30px;margin:0 3px}
 .friends .locked{opacity:.25;-webkit-filter:grayscale(1);filter:grayscale(1)}
@@ -48,3 +48,8 @@ table{width:100%;border-collapse:collapse;font-size:14px;background:#fff;border-
 td,th{padding:5px;border-bottom:1px solid #eee;text-align:center}
 .scroll{-webkit-flex:1;flex:1;overflow:auto}
 @media (max-height:500px){.card .ic{font-size:30px}.card{font-size:14px;padding:5px 2px}.item{font-size:34px}.ans{font-size:26px;min-width:62px;padding:6px 10px}.q{font-size:19px}h1{font-size:20px}.buddy .face{font-size:38px}}
+
+.startbtn{display:block;width:92%;max-width:520px;margin:6px auto;padding:16px 10px;font-size:26px;font-weight:bold;color:#fff;background:#ff7bac;border-radius:22px;box-shadow:0 5px 0 #d6336c}
+.startbtn:active{-webkit-transform:translateY(3px);transform:translateY(3px);box-shadow:0 2px 0 #d6336c}
+.speakbig{font-size:22px;padding:10px 18px;background:#ffe3ef;border:3px solid #ff7bac}
+@media (max-height:500px){.startbtn{font-size:20px;padding:9px 8px;margin:3px auto}.card .ic{font-size:36px}.speakbig{font-size:18px;padding:7px 12px}}
