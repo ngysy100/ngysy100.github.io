@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>家庭運動 App</title>
+<link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+<header>
+  <h1>🏃 家庭運動 App</h1>
+  <p class="privacy">📷 相機影像只會喺呢部裝置上面分析，唔會上傳。</p>
+</header>
+
+<main id="homeScreen">
+  <section class="card">
+    <h2>1. 揀模式</h2>
+    <div class="row">
+      <button id="modePersonal" class="bigBtn selected" type="button">👤 個人運動</button>
+      <button id="modeRace" class="bigBtn" type="button">🏁 二人比賽</button>
+    </div>
+    <div id="personBox">
+      <h2>2. 邊個做？</h2>
+      <div id="personBtns" class="row wrap"></div>
+      <label class="weightLabel">體重（kg，可選，用嚟估卡路里）
+        <input id="weightInput" type="number" min="10" max="150" step="0.5" inputmode="decimal" placeholder="例如 30">
+      </label>
+    </div>
+    <div id="raceBox" class="hidden">
+      <h2>2. 揀兩位選手</h2>
+      <div class="row">
+        <select id="raceP1" aria-label="選手一"></select>
+        <span class="vs">VS</span>
+        <select id="raceP2" aria-label="選手二"></select>
+      </div>
+      <p class="hint">比賽用手動撳掣數，30 秒鬥多。平板放中間，兩個人各撳自己嗰邊。</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>3. 揀運動</h2>
+    <div id="exerciseGrid" class="grid"></div>
+  </section>
+
+  <section class="card">
+    <h2>🏆 本週排行榜</h2>
+    <div id="leaderboard"></div>
+    <button id="clearBtn" class="smallBtn danger" type="button">清除全部記錄</button>
+  </section>
+</main>
+
+<main id="playScreen" class="hidden">
+  <button id="backBtn" class="smallBtn" type="button">⬅ 返回</button>
+  <h2 id="playTitle"></h2>
+  <p id="playHint" class="hint"></p>
+
+  <div id="personalPlay">
+    <div class="videoWrap">
+      <video id="cam" playsinline muted autoplay></video>
+      <div id="camPlaceholder">鏡頭未開<br><span>可以開鏡頭自動數，或者直接手動數</span></div>
+      <div id="countBadge">0</div>
+    </div>
+    <p id="statusMsg" class="status"></p>
+    <div class="row">
+      <button id="startCamBtn" class="bigBtn primary" type="button">📷 開鏡頭開始！</button>
+      <button id="stopCamBtn" class="bigBtn hidden" type="button">⏹ 停鏡頭</button>
+    </div>
+    <div class="row">
+      <button id="minusBtn" class="countBtn" type="button">−1</button>
+      <button id="plusBtn" class="countBtn plus" type="button">＋1 手動數</button>
+    </div>
+    <label class="checkLabel"><input id="speakToggle" type="checkbox"> 🔊 用粵語讀出次數</label>
+    <button id="finishBtn" class="bigBtn finish" type="button">✅ 完成，儲存記錄</button>
+  </div>
+
+  <div id="racePlay" class="hidden">
+    <div id="raceTimer">30</div>
+    <div class="racePanels">
+      <button id="raceBtn1" class="racePanel" type="button"></button>
+      <button id="raceBtn2" class="racePanel" type="button"></button>
+    </div>
+    <button id="raceStartBtn" class="bigBtn primary" type="button">🏁 開始比賽（30秒）</button>
+    <p id="raceResult" class="status"></p>
+  </div>
+</main>
+
+<script src="app.js?v=1"></script>
+</body>
+</html>
