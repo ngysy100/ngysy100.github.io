@@ -104,7 +104,7 @@ function setSay(t,cls){var b=document.getElementById("buddy");
 function home(){
  stopTimer();stopMini();cur=null;
  var h='<h1>🌈 妹妹數學遊戲</h1><button class="startbtn" id="startBtn">'+(soundOn?'🔊 有聲啦，揀遊戲玩啦！':'▶️ 🔊 撳我開始，有聲玩！')+'</button><div class="top"><span>⭐ '+state.stars+' 粒星，揀個遊戲玩啦</span><button class="btn" id="parentBtn">家長</button></div><div class="grid">';
- for(var i=0;i<GAMES.length;i++)h+='<button class="card" data-game="'+GAMES[i].id+'"><span class="ic">'+GAMES[i].ic+'</span>'+GAMES[i].name+'</button>';
+ for(var i=0;i<GAMES.length;i++){if(GAMES[i].id==="plane"||GAMES[i].id==="mole")continue;h+='<button class="card" data-game="'+GAMES[i].id+'"><span class="ic">'+GAMES[i].ic+'</span>'+GAMES[i].name+'</button>';}
  h+='</div><div class="friends">我嘅朋友：';
  for(var j=0;j<FRIENDS.length;j++)h+='<span class="f'+(j<state.unlocked?"":" locked")+'" title="'+FRIENDS[j][1]+'">'+FRIENDS[j][0]+'</span>';
  h+='<br>通關可以解鎖新朋友！已收集 '+state.unlocked+' / 6</div>'+buddyHTML();
@@ -118,8 +118,6 @@ function stopTimer(){if(timerId){clearInterval(timerId);timerId=null;}}
 function stopMini(){if(miniTimer){clearInterval(miniTimer);miniTimer=null;}miniState=null;}
 var firstQ=false;
 function startGame(id){stopMini();cur=id;sessionStart=new Date().getTime();firstQ=true;
- if(id==="plane"&&state.stars<5){lockedPage("✈️ 飛機大冒險","儲夠 5 粒星就可以玩，而家有 "+state.stars+" 粒星。");return;}
- if(id==="mole"&&state.stars<10){lockedPage("🐹 打地鼠","儲夠 10 粒星就可以玩，而家有 "+state.stars+" 粒星。");return;}
  if(id==="place"){placeVideo();return;}
  if(id==="plane"){planeGame();return;}
  if(id==="mole"){moleGame();return;}
@@ -325,7 +323,7 @@ function right(){
  g.right++;g.total++;g.times.push(Math.round(secs*10)/10);g.streakWrong=0;g.streakRight=(g.streakRight||0)+1;state.stars++;
  var gain=(secs<=8)?2:1;g.bar=Math.min(6,g.bar+gain);
  state.totalTime+=Math.round(secs);
- var praiseText=g.streakRight>=3?("連續答啱"+g.streakRight+"題，好叻呀！"):pick(PRAISE);
+ var praiseText=pick(PRAISE);
  setSay(praiseText,"jump");speak(praiseText,false,sayEl());
  effect(false);
  var full=g.bar>=6;
@@ -335,7 +333,7 @@ function right(){
    setTimeout(function(){bigReward(newFriend);},900);
  }
  save();
- setTimeout(function(){answered=false;nextQ();},full?2600:1400);
+ setTimeout(function(){answered=false;if(full)rewardChoice();else nextQ();},full?2600:1400);
 }
 function wrong(el){
  var g=state.games[cur];g.total++;g.streakWrong++;g.streakRight=0;
@@ -353,6 +351,14 @@ function effect(big){
    fx.innerHTML=h;
  }
  setTimeout(function(){fx.innerHTML="";},1600);
+}
+function rewardChoice(){
+ var msg="答題儲滿啦，揀個獎勵遊戲玩啦";
+ app.innerHTML=header(msg)+'<div class="stage"><div class="bigicon">🎁</div><div class="answers"><button class="ans" id="rewardPlane">✈️ 飛機大冒險</button><button class="ans" id="rewardMole">🐹 打地鼠</button></div><button class="btn" id="rewardSkip">繼續答題</button></div>'+buddyHTML();
+ bindHeader(msg);speak(msg,false,qEl());
+ document.getElementById("rewardPlane").onclick=function(){startGame("plane");};
+ document.getElementById("rewardMole").onclick=function(){startGame("mole");};
+ document.getElementById("rewardSkip").onclick=function(){nextQ();};
 }
 function bigReward(newFriend){
  var f=FRIENDS[Math.min(state.unlocked-1,5)];
