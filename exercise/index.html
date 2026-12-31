@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>家庭運動 App</title>
-<link rel="stylesheet" href="styles.css?v=2">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 <header>
@@ -34,6 +34,15 @@
         <select id="raceP2" aria-label="選手二"></select>
       </div>
       <p class="hint">比賽用手動撳掣數，30 秒鬥多。平板放中間，兩個人各撳自己嗰邊。</p>
+    </div>
+    <div id="guestBox">
+      <h2>👋 朋友嚟玩？加個名啦</h2>
+      <div class="row">
+        <input id="guestNameInput" type="text" maxlength="12" placeholder="朋友個名，例如：小明" aria-label="朋友個名">
+        <button id="addGuestBtn" class="bigBtn" type="button">➕ 加朋友</button>
+      </div>
+      <div id="guestList" class="row wrap"></div>
+      <p class="hint">「朋友」可以直接揀；加咗名嘅朋友會出現喺上面同二人比賽，記錄會計入排行榜。</p>
     </div>
   </section>
 
@@ -90,6 +99,6 @@
   </div>
 </main>
 
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

@@ -1,7 +1,8 @@
 (function () {
   'use strict';
 
-  var PEOPLE = ['爸爸', '媽媽', '家姐', '細佬', '細妹'];
+  var PEOPLE = ['爸爸', '媽媽', '家姐', '細佬', '細妹', '朋友'];
+  var guests = loadGuests();
   var EXERCISES = [
     { id: 'stepping', name: '原地踏步', emoji: '👣', type: 'reps', diff: 'easy', kcal: 0.08, hint: '原地慢慢踏步，左右腳輪流抬起少少就得。' },
     { id: 'jumpclap', name: '跳起拍手', emoji: '👏', type: 'reps', diff: 'easy', kcal: 0.12, hint: '輕輕跳起，喺頭上面拍手，落地再嚟。' },
@@ -43,6 +44,10 @@
   function loadRecords() { try { return JSON.parse(localStorage.getItem('exerciseRecordsV1') || '[]'); } catch (e) { return []; } }
   function saveRecords(r) { try { localStorage.setItem('exerciseRecordsV1', JSON.stringify(r)); } catch (e) {} }
   function loadWeights() { try { return JSON.parse(localStorage.getItem('exerciseWeightsV1') || '{}'); } catch (e) { return {}; } }
+  function loadGuests() { try { var g = JSON.parse(localStorage.getItem('exerciseGuestsV1') || '[]'); return Array.isArray(g) ? g.filter(function(x){return typeof x==='string' && x;}) : []; } catch (e) { return []; } }
+  function saveGuests() { try { localStorage.setItem('exerciseGuestsV1', JSON.stringify(guests)); } catch (e) {} }
+  function allPeople() { var out = PEOPLE.slice(); guests.forEach(function(g){ if (out.indexOf(g) < 0) out.push(g); }); return out; }
+  function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
   function setStatus(msg) { $('statusMsg').textContent = msg; }
 
   function speak(text) {
@@ -69,13 +74,51 @@
   // ---------- Home ----------
   function renderPeople() {
     var box = $('personBtns'); box.innerHTML = '';
-    PEOPLE.forEach(function (p) {
+    allPeople().forEach(function (p) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'personBtn' + (p === person ? ' selected' : '');
       b.textContent = p;
       b.onclick = function () { person = p; renderPeople(); syncWeight(); };
       box.appendChild(b);
     });
+  }
+  function renderGuests() {
+    var box = $('guestList'); box.innerHTML = '';
+    guests.forEach(function (g) {
+      var chip = document.createElement('span'); chip.className = 'guestChip';
+      var label = document.createElement('span'); label.textContent = '👋 ' + g; chip.appendChild(label);
+      var rm = document.createElement('button'); rm.type = 'button'; rm.textContent = '✕';
+      rm.setAttribute('aria-label', '移除朋友 ' + g);
+      rm.onclick = function () {
+        if (!confirm('移除朋友「' + g + '」？佢之前嘅運動記錄會保留。')) return;
+        guests = guests.filter(function (x) { return x !== g; }); saveGuests();
+        if (person === g) person = '家姐';
+        renderPeople(); renderGuests(); renderRaceOptions(); syncWeight(); renderLeaderboard();
+      };
+      chip.appendChild(rm); box.appendChild(chip);
+    });
+  }
+  function renderRaceOptions() {
+    var cur1 = $('raceP1').value, cur2 = $('raceP2').value;
+    ['raceP1', 'raceP2'].forEach(function (id) {
+      var sel = $(id); sel.innerHTML = '';
+      allPeople().forEach(function (p) {
+        var o = document.createElement('option'); o.value = p; o.textContent = p; sel.appendChild(o);
+      });
+    });
+    var people = allPeople();
+    $('raceP1').value = people.indexOf(cur1) >= 0 ? cur1 : '家姐';
+    $('raceP2').value = people.indexOf(cur2) >= 0 ? cur2 : '細佬';
+    if ($('raceP1').value === $('raceP2').value) $('raceP2').value = people.indexOf('朋友') >= 0 && $('raceP1').value !== '朋友' ? '朋友' : '細佬';
+  }
+  function addGuest() {
+    var name = $('guestNameInput').value.replace(/^\s+|\s+$/g, '');
+    if (!name) { alert('入朋友個名先啦！'); return; }
+    if (allPeople().indexOf(name) >= 0) { person = name; }
+    else { guests.push(name); saveGuests(); person = name; }
+    $('guestNameInput').value = '';
+    renderPeople(); renderGuests(); renderRaceOptions(); syncWeight(); renderLeaderboard();
+    if (mode === 'race') { $('raceP2').value = name; }
   }
   function syncWeight() {
     var w = loadWeights()[person];
@@ -105,22 +148,23 @@
   function renderLeaderboard() {
     var start = weekStart(new Date()).getTime();
     var totals = {};
-    PEOPLE.forEach(function (p) { totals[p] = { reps: 0, secs: 0, kcal: 0, sessions: 0 }; });
+    allPeople().forEach(function (p) { totals[p] = { reps: 0, secs: 0, kcal: 0, sessions: 0 }; });
     loadRecords().forEach(function (r) {
-      if (new Date(r.date).getTime() < start || !totals[r.person]) return;
+      if (new Date(r.date).getTime() < start || !r.person) return;
+      if (!totals[r.person]) totals[r.person] = { reps: 0, secs: 0, kcal: 0, sessions: 0 };
       totals[r.person].reps += r.count || 0;
       totals[r.person].secs += r.seconds || 0;
       totals[r.person].kcal += r.calories || 0;
       totals[r.person].sessions += 1;
     });
-    var rows = PEOPLE.slice().sort(function (a, b) {
+    var rows = Object.keys(totals).sort(function (a, b) {
       return (totals[b].reps + totals[b].secs / 5) - (totals[a].reps + totals[a].secs / 5);
     });
     var html = '<table><tr><th>家人</th><th>次數</th><th>計時(秒)</th><th>節數</th><th>約 kcal</th></tr>';
     var any = false;
     rows.forEach(function (p, i) {
       var t = totals[p]; if (t.sessions) any = true;
-      html += '<tr><td>' + (i === 0 && t.sessions ? '👑 ' : '') + p + '</td><td>' + t.reps +
+      html += '<tr><td>' + (i === 0 && t.sessions ? '👑 ' : '') + esc(p) + '</td><td>' + t.reps +
         '</td><td>' + t.secs + '</td><td>' + t.sessions + '</td><td>' + Math.round(t.kcal) + '</td></tr>';
     });
     html += '</table>' + (any ? '' : '<p class="empty">今個星期未有記錄，快啲做第一節啦！</p>');
@@ -390,13 +434,11 @@
   }
 
   // ---------- Init ----------
-  PEOPLE.forEach(function (p) {
-    ['raceP1', 'raceP2'].forEach(function (id) {
-      var o = document.createElement('option'); o.value = p; o.textContent = p; $(id).appendChild(o);
-    });
-  });
+  renderRaceOptions();
   $('raceP1').value = '家姐'; $('raceP2').value = '細佬';
-  renderPeople(); syncWeight(); renderExercises(); renderLeaderboard();
+  renderPeople(); renderGuests(); syncWeight(); renderExercises(); renderLeaderboard();
+  $('addGuestBtn').onclick = addGuest;
+  $('guestNameInput').onkeydown = function (e) { if (e.key === 'Enter' || e.keyCode === 13) addGuest(); };
   var fbs=document.querySelectorAll('.filterBtn');
   for (var fi=0; fi<fbs.length; fi++) (function(btn){ btn.onclick=function(){ filter=btn.getAttribute('data-filter'); for(var j=0;j<fbs.length;j++) fbs[j].className='filterBtn'+(fbs[j]===btn?' selected':''); renderExercises(); }; })(fbs[fi]);
   $('modePersonal').onclick = function () { setMode('personal'); };
