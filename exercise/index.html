@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>家庭運動 App</title>
-<link rel="stylesheet" href="styles.css?v=1">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 <header>
@@ -39,6 +39,12 @@
 
   <section class="card">
     <h2>3. 揀運動</h2>
+    <div class="row wrap" id="filterBtns">
+      <button class="filterBtn selected" data-filter="all" type="button">全部</button>
+      <button class="filterBtn" data-filter="easy" type="button">🌱 簡單啱細個</button>
+      <button class="filterBtn" data-filter="challenge" type="button">🔥 挑戰</button>
+    </div>
+    <p class="hint">細佬細妹揀「簡單啱細個」啦，唔使做太難嗰啲。</p>
     <div id="exerciseGrid" class="grid"></div>
   </section>
 
@@ -84,6 +90,6 @@
   </div>
 </main>
 
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

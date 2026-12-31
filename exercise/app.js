@@ -3,17 +3,29 @@
 
   var PEOPLE = ['爸爸', '媽媽', '家姐', '細佬', '細妹'];
   var EXERCISES = [
-    { id: 'squat', name: '深蹲', emoji: '🦵', type: 'reps', kcal: 0.32, hint: '企喺鏡頭前，全身入鏡，慢慢蹲低再企直。' },
-    { id: 'pushup', name: '掌上壓', emoji: '💪', type: 'reps', kcal: 0.29, hint: '側身對鏡頭，身體成一直線，屈手再撐直。' },
-    { id: 'jumpingjack', name: '開合跳', emoji: '⭐', type: 'reps', kcal: 0.20, hint: '全身入鏡，手腳一齊開，一齊合。' },
-    { id: 'situp', name: '仰臥起坐', emoji: '🧘', type: 'reps', kcal: 0.25, hint: '側身對鏡頭，躺低再坐起。' },
-    { id: 'lunge', name: '弓步蹲', emoji: '🚶', type: 'reps', kcal: 0.30, hint: '側身對鏡頭，一腳踏前蹲低再企直。' },
-    { id: 'highknees', name: '高抬腿', emoji: '🏃', type: 'reps', kcal: 0.18, hint: '全身入鏡，左右膝輪流抬高。' },
-    { id: 'burpee', name: '波比跳', emoji: '🐸', type: 'reps', kcal: 0.50, hint: '全身入鏡，蹲低手掂地，再跳起舉手。' },
-    { id: 'plank', name: '平板支撐', emoji: '⏱️', type: 'timer', kcal: 0.08, hint: '側身對鏡頭，身體成一直線。鏡頭偵測到姿勢先會計時；亦可手動加秒。' }
+    { id: 'stepping', name: '原地踏步', emoji: '👣', type: 'reps', diff: 'easy', kcal: 0.08, hint: '原地慢慢踏步，左右腳輪流抬起少少就得。' },
+    { id: 'jumpclap', name: '跳起拍手', emoji: '👏', type: 'reps', diff: 'easy', kcal: 0.12, hint: '輕輕跳起，喺頭上面拍手，落地再嚟。' },
+    { id: 'twofootjump', name: '雙腳跳', emoji: '🐰', type: 'reps', diff: 'easy', kcal: 0.12, hint: '雙腳一齊輕輕跳起，落地企穩。' },
+    { id: 'chairsquat', name: '企起坐低', emoji: '🪑', type: 'reps', diff: 'easy', kcal: 0.12, hint: '後面放張椅，慢慢坐低掂一掂椅，再企起身。' },
+    { id: 'bearcrawl', name: '熊爬', emoji: '🐻', type: 'timer', diff: 'easy', kcal: 0.10, hint: '手腳掂地慢慢爬，攰就停。開鏡頭會計時，或者手動加秒。' },
+    { id: 'frogjump', name: '青蛙跳', emoji: '🐸', type: 'reps', diff: 'easy', kcal: 0.18, hint: '蹲低扮青蛙，向前輕輕跳一下，企穩再跳。' },
+    { id: 'balance', name: '單腳企平衡', emoji: '🦩', type: 'timer', diff: 'easy', kcal: 0.04, hint: '扶住牆或者椅，單腳企，睇吓企到幾多秒。' },
+    { id: 'stretch', name: '伸展摸腳趾', emoji: '🙆', type: 'reps', diff: 'easy', kcal: 0.05, hint: '舉高手伸展，再慢慢彎腰摸腳趾，唔使勉強。' },
+    { id: 'legkick', name: '踢腿', emoji: '🦵', type: 'reps', diff: 'easy', kcal: 0.10, hint: '扶住椅，左右腳輪流向前輕輕踢。' },
+    { id: 'dancespin', name: '轉圈跳舞', emoji: '💃', type: 'timer', diff: 'easy', kcal: 0.10, hint: '跟住音樂轉圈跳舞，唔好轉到頭暈。開鏡頭會計時。' },
+    { id: 'squat', name: '深蹲', emoji: '🦵', type: 'reps', diff: 'mid', kcal: 0.32, hint: '企喺鏡頭前，全身入鏡，慢慢蹲低再企直。' },
+    { id: 'jumpingjack', name: '開合跳', emoji: '⭐', type: 'reps', diff: 'mid', kcal: 0.20, hint: '全身入鏡，手腳一齊開，一齊合。' },
+    { id: 'highknees', name: '高抬腿', emoji: '🏃', type: 'reps', diff: 'mid', kcal: 0.18, hint: '全身入鏡，左右膝輪流抬高。' },
+    { id: 'lunge', name: '弓步蹲', emoji: '🚶', type: 'reps', diff: 'mid', kcal: 0.30, hint: '側身對鏡頭，一腳踏前蹲低再企直。' },
+    { id: 'pushup', name: '掌上壓', emoji: '💪', type: 'reps', diff: 'hard', kcal: 0.29, hint: '側身對鏡頭，身體成一直線，屈手再撐直。' },
+    { id: 'situp', name: '仰臥起坐', emoji: '🧘', type: 'reps', diff: 'hard', kcal: 0.25, hint: '側身對鏡頭，躺低再坐起。' },
+    { id: 'burpee', name: '波比跳', emoji: '🔥', type: 'reps', diff: 'hard', kcal: 0.50, hint: '全身入鏡，蹲低手掂地，再跳起舉手。' },
+    { id: 'plank', name: '平板支撐', emoji: '⏱️', type: 'timer', diff: 'hard', kcal: 0.08, hint: '側身對鏡頭，身體成一直線。鏡頭偵測到姿勢先會計時；亦可手動加秒。' }
   ];
 
   var mode = 'personal';
+  var filter = 'all';
+  var baseHipY = null;
   var person = PEOPLE[2];
   var current = null;
   var count = 0;
@@ -69,13 +81,17 @@
     var w = loadWeights()[person];
     $('weightInput').value = w ? w : '';
   }
+  function diffLabel(d){ return d==='easy'?'🌱 簡單':(d==='mid'?'中等':'🔥 挑戰'); }
   function renderExercises() {
     var grid = $('exerciseGrid'); grid.innerHTML = '';
     EXERCISES.forEach(function (ex) {
+      if (filter==='easy' && ex.diff!=='easy') return;
+      if (filter==='challenge' && ex.diff==='easy') return;
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'exBtn';
       b.innerHTML = '<span class="emoji">' + ex.emoji + '</span>' + ex.name +
-        '<span class="sub">' + (ex.type === 'timer' ? '計時' : '數次數') + '</span>';
+        '<span class="sub">' + (ex.type === 'timer' ? '計時' : '數次數') + '</span>' +
+        '<span class="diff '+(ex.diff==='mid'?'mid':ex.diff==='hard'?'hard':'')+'">'+diffLabel(ex.diff)+'</span>';
       b.onclick = function () { startPlay(ex); };
       grid.appendChild(b);
     });
@@ -100,7 +116,7 @@
     var rows = PEOPLE.slice().sort(function (a, b) {
       return (totals[b].reps + totals[b].secs / 5) - (totals[a].reps + totals[a].secs / 5);
     });
-    var html = '<table><tr><th>家人</th><th>次數</th><th>平板(秒)</th><th>節數</th><th>約 kcal</th></tr>';
+    var html = '<table><tr><th>家人</th><th>次數</th><th>計時(秒)</th><th>節數</th><th>約 kcal</th></tr>';
     var any = false;
     rows.forEach(function (p, i) {
       var t = totals[p]; if (t.sessions) any = true;
@@ -121,7 +137,7 @@
 
   // ---------- Play ----------
   function startPlay(ex) {
-    current = ex; count = 0; phase = 'up';
+    current = ex; count = 0; phase = 'up'; baseHipY = null; plankLastTick = Date.now();
     $('homeScreen').className = 'hidden';
     $('playScreen').className = '';
     $('playTitle').textContent = ex.emoji + ' ' + ex.name;
@@ -317,6 +333,11 @@
       lastCountAt = now; addCount(1);
     }
 
+    if (baseHipY === null) baseHipY = hipY;
+    if (id === 'bearcrawl' || id === 'balance' || id === 'dancespin') {
+      if (now - plankLastTick >= 1000) { plankLastTick = now; addCount(1); }
+      return;
+    }
     if (id === 'plank') {
       var horizontal = Math.abs(shY - hipY) < 0.16 && Math.abs(hipY - avg(lm[27].y, lm[28].y)) < 0.22;
       if (horizontal && now - plankLastTick >= 1000) { plankLastTick = now; addCount(1); }
@@ -346,6 +367,25 @@
     } else if (id === 'burpee') {
       if (phase === 'up' && hipY > kneeY - 0.05 && wrY > hipY) phase = 'down';
       else if (phase === 'down' && wrY < shY - 0.20 && hipY < kneeY - 0.18) { phase = 'up'; rep(); }
+    } else if (id === 'stepping' || id === 'legkick') {
+      var lUp = lm[25].y < hipY + 0.10, rUp = lm[26].y < hipY + 0.10;
+      if (phase !== 'left' && lUp && !rUp) { phase = 'left'; rep(); }
+      else if (phase !== 'right' && rUp && !lUp) { phase = 'right'; rep(); }
+      else if (!lUp && !rUp) phase = 'up';
+    } else if (id === 'jumpclap') {
+      var handsUp = wrY < shY - 0.18 && Math.abs(lm[15].x - lm[16].x) < shoulderSpread * 0.7;
+      if (phase === 'up' && handsUp) phase = 'down';
+      else if (phase === 'down' && wrY > shY) { phase = 'up'; rep(); }
+    } else if (id === 'twofootjump') {
+      if (phase === 'up' && hipY < baseHipY - 0.045) phase = 'down';
+      else if (phase === 'down' && hipY > baseHipY - 0.015) { phase = 'up'; rep(); }
+      if (phase === 'up') baseHipY = baseHipY * 0.95 + hipY * 0.05;
+    } else if (id === 'chairsquat' || id === 'frogjump') {
+      if (phase === 'up' && hipY > kneeY - 0.02) phase = 'down';
+      else if (phase === 'down' && hipY < kneeY - 0.16) { phase = 'up'; rep(); }
+    } else if (id === 'stretch') {
+      if (phase === 'up' && wrY > hipY + 0.12) phase = 'down';
+      else if (phase === 'down' && wrY < shY - 0.15) { phase = 'up'; rep(); }
     }
   }
 
@@ -357,6 +397,8 @@
   });
   $('raceP1').value = '家姐'; $('raceP2').value = '細佬';
   renderPeople(); syncWeight(); renderExercises(); renderLeaderboard();
+  var fbs=document.querySelectorAll('.filterBtn');
+  for (var fi=0; fi<fbs.length; fi++) (function(btn){ btn.onclick=function(){ filter=btn.getAttribute('data-filter'); for(var j=0;j<fbs.length;j++) fbs[j].className='filterBtn'+(fbs[j]===btn?' selected':''); renderExercises(); }; })(fbs[fi]);
   $('modePersonal').onclick = function () { setMode('personal'); };
   $('modeRace').onclick = function () { setMode('race'); };
   $('backBtn').onclick = backHome;
