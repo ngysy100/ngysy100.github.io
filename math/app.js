@@ -9,7 +9,15 @@ var GAMES=[
  {id:"order",intro:"數字排隊呀，唔見咗邊個數字呢",name:"數字排隊",ic:"🚂"},
  {id:"add",intro:"加埋一齊呀，兩邊加埋有幾多個啦",name:"加埋一齊",ic:"➕"},
  {id:"shape",intro:"形狀顏色呀，數下有幾多個啦",name:"形狀顏色",ic:"🔴"},
- {id:"glance",intro:"一眼睇數量呀，唔使逐個數嘅，睇下有幾多啦",name:"一眼睇數量",ic:"🎲"}];
+ {id:"glance",intro:"一眼睇數量呀，唔使逐個數嘅，睇下有幾多啦",name:"一眼睇數量",ic:"🎲"},
+ {id:"chinese",intro:"中文認字呀，睇圖同聽聲揀啱個字啦",name:"中文認字",ic:"字"},
+ {id:"english",intro:"英文認字呀，睇圖同聽聲揀啱個詞啦",name:"英文認字",ic:"ABC"},
+ {id:"place",intro:"地名認字呀，先睇片跟讀，再聽聲揀地名啦",name:"地名認字",ic:"🏠"},
+ {id:"plane",intro:"飛機大冒險，儲夠五粒星就可以玩，收集星星啦",name:"飛機大冒險",ic:"✈️"},
+ {id:"mole",intro:"打地鼠，儲夠十粒星就可以玩，輕輕敲地鼠啦",name:"打地鼠",ic:"🐹"}];
+var CHINESE=[["🧑","人"],["☀️","日"],["🌙","月"],["💧","水"],["🐱","貓"],["🐶","狗"],["🐭","鼠"],["👩","媽"],["👨","爸"],["⛰️","山"],["🌸","花"],["🐠","魚"],["🐦","鳥"],["🐴","馬"],["🐮","牛"],["🐑","羊"],["🐔","雞"],["🦆","鴨"],["🚗","車"],["⛵","船"],["📖","書"],["✏️","筆"],["✋","手"],["🦶","腳"],["👀","眼"],["👂","耳"],["👄","口"],["🙂","頭"],["☁️","天"],["🌧️","雨"],["🔥","火"],["🌳","木"],["🪨","石"],["🌾","田"],["🍚","米"],["🍵","茶"],["🥛","奶"],["🥚","蛋"],["🍎","果"],["⭐","星"],["⚽","球"]];
+var ENGLISH=[["🐱","cat"],["🐶","dog"],["🍎","apple"],["👩","mom"],["👨","dad"],["🐠","fish"],["🐦","bird"],["🥚","egg"],["🥛","milk"],["⚽","ball"],["🚗","car"],["🚌","bus"],["📖","book"],["✏️","pen"],["☀️","sun"],["🌙","moon"],["⭐","star"],["🌳","tree"],["🌸","flower"],["🍰","cake"],["🍌","banana"],["🍊","orange"],["🐷","pig"],["🐮","cow"],["🦆","duck"],["🐸","frog"],["🐻","bear"],["🐰","rabbit"],["✋","hand"],["👀","eye"],["👃","nose"],["🔴","red"],["🔵","blue"],["🟡","yellow"],["🟢","green"]];
+var PLACES=["北角","鰂魚涌","合一堂","糖水道","和富道"];
 var ITEMS=["🍎","🍌","🍓","🐶","🐱","🐰","⭐","🎈","🍬","🌸","🚗","⚽","🍇","🍊","🦋","🐠","🍦","🎁","🌻","🐥","🍩","🚀"];
 var WELCOME=["妹妹你好呀，今日玩邊個遊戲呀？","嚟啦妹妹，揀個遊戲一齊玩啦","妹妹，準備好未呀，揀個嚟玩啦","你好呀，揀你鍾意嗰個啦"];
 var PRAISE=["好叻呀，答啱啦！","叻女喎，又答啱啦","啱啦，數得好準喎","好犀利呀妹妹","答啱啦，好專心喎","叻叻，難唔到你㗎","好叻呀，拍下手啦"];
@@ -18,15 +26,19 @@ var QPHRASE={count:["數下有幾多個呀，撳住佢哋數啦","嚟逐個數�
 function pick(a){return a[rnd(a.length)];}
 var lastKeys={};
 var state=load();
-function load(){try{var s=JSON.parse(localStorage.getItem("mathGame")||"null");if(s&&s.games)return s;}catch(e){}
- var g={};for(var i=0;i<GAMES.length;i++)g[GAMES[i].id]={right:0,total:0,times:[],level:1,bar:0,streakWrong:0};
- return{games:g,unlocked:1,totalTime:0};}
+function blankGame(){return{right:0,total:0,times:[],level:1,bar:0,streakWrong:0,streakRight:0};}
+function load(){var s=null;try{s=JSON.parse(localStorage.getItem("mathGame")||"null");}catch(e){}
+ if(!s||!s.games)s={games:{},unlocked:1,totalTime:0,stars:0};
+ for(var i=0;i<GAMES.length;i++){if(!s.games[GAMES[i].id])s.games[GAMES[i].id]=blankGame();
+  if(typeof s.games[GAMES[i].id].streakRight!=="number")s.games[GAMES[i].id].streakRight=0;}
+ if(typeof s.stars!=="number"){s.stars=0;for(var j=0;j<GAMES.length;j++)s.stars+=s.games[GAMES[j].id].right||0;}
+ if(!s.unlocked)s.unlocked=1;if(!s.totalTime)s.totalTime=0;return s;}
 function save(){try{localStorage.setItem("mathGame",JSON.stringify(state));}catch(e){}}
 function rnd(n){return Math.floor(Math.random()*n);}
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=rnd(i+1),t=a[i];a[i]=a[j];a[j]=t;}return a;}
 function maxNum(lv){return lv===1?5:(lv===2?10:20);}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
-var cur=null,startAt=0,timerId=null,sessionStart=new Date().getTime(),fxCount=0;
+var cur=null,startAt=0,timerId=null,miniTimer=null,miniState=null,sessionStart=new Date().getTime(),fxCount=0;
 function fmt(sec){var m=Math.floor(sec/60),s=sec%60;return m+"分"+(s<10?"0":"")+s+"秒";}
 var soundOn=false,voiceHK=null;
 var VOICES=[{name:"teacher1",pitch:0.98,rate:0.98},{name:"teacher2",pitch:1.03,rate:1.0},{name:"teacher3",pitch:0.94,rate:0.96},{name:"teacher4",pitch:1.0,rate:0.95}];
@@ -38,9 +50,8 @@ function pickVoice(){try{if(!window.speechSynthesis)return;var vs=speechSynthesi
   if(n.indexOf("sin-ji")>=0||n.indexOf("sinji")>=0)sc+=10;
   if(n.indexOf("cantonese")>=0||n.indexOf("粵語")>=0||n.indexOf("廣東")>=0)sc+=8;
   if(l.indexOf("yue")===0)sc+=8;
-  if(l.indexOf("zh")===0)sc+=2;
   if(sc>score){score=sc;best=v;}}
- if(score>0)voiceHK=best;}catch(e){}}
+ if(score>=8)voiceHK=best;else voiceHK=null;}catch(e){}}
 try{if(window.speechSynthesis){pickVoice();if(speechSynthesis.onvoiceschanged!==undefined)speechSynthesis.onvoiceschanged=pickVoice;}}catch(e){}
 /* 跟讀出字：讀到邊，啲字出到邊，好似卡拉OK */
 var karaokeSeq=0,karaokeTimer=null;
@@ -49,15 +60,19 @@ function karaokeHTML(t){var h="";for(var i=0;i<t.length;i++){var c=t.charAt(i);
 function karaokeReveal(el,n){if(!el)return;var spans=el.getElementsByClassName("kchar");
  for(var i=0;i<spans.length;i++){spans[i].className="kchar"+(i<n-1?" on":(i===n-1?" on now":""));}}
 function karaokeShowAll(el){if(el)karaokeReveal(el,el.getElementsByClassName("kchar").length+1);}
-function speak(t,force,el){
+function speak(t,force,el,lang){
  var seq=++karaokeSeq;
  if(karaokeTimer){clearInterval(karaokeTimer);karaokeTimer=null;}
  if(el)el.innerHTML=karaokeHTML(t);
  var canSpeak=false;try{canSpeak=!!window.speechSynthesis;}catch(e){}
+ if(!voiceHK)pickVoice();
+ if(lang!=="en"&&!voiceHK){karaokeShowAll(el);return;}
  if(!canSpeak||(!soundOn&&!force)){karaokeShowAll(el);return;}
  try{
-  if(!voiceHK)pickVoice();
-  var u=new SpeechSynthesisUtterance(t);u.lang="zh-HK";if(voiceHK)u.voice=voiceHK;
+  var u=new SpeechSynthesisUtterance(t);
+  if(lang==="en"){u.lang="en-US";var vs=speechSynthesis.getVoices()||[];
+   for(var vi=0;vi<vs.length;vi++)if((vs[vi].lang||"").toLowerCase().indexOf("en")===0){u.voice=vs[vi];break;}}
+  else{u.lang="zh-HK";u.voice=voiceHK;}
   u.rate=curVoice.rate;u.pitch=curVoice.pitch;u.volume=0.95;
   var total=t.length,shown=0;
   /* 計時器估算逐字出（唔支援 onboundary 嘅瀏覽器靠佢）；
@@ -87,8 +102,8 @@ function buddyHTML(say){var f=FRIENDS[Math.min(state.unlocked-1,5)];
 function setSay(t,cls){var b=document.getElementById("buddy");
  if(b&&cls){b.className="buddy "+cls;setTimeout(function(){b.className="buddy";},1100);}}
 function home(){
- stopTimer();cur=null;
- var h='<h1>🌈 妹妹數學遊戲</h1><button class="startbtn" id="startBtn">'+(soundOn?'🔊 有聲啦，揀遊戲玩啦！':'▶️ 🔊 撳我開始，有聲玩！')+'</button><div class="top"><span>⭐ 揀個遊戲玩啦</span><button class="btn" id="parentBtn">家長</button></div><div class="grid">';
+ stopTimer();stopMini();cur=null;
+ var h='<h1>🌈 妹妹數學遊戲</h1><button class="startbtn" id="startBtn">'+(soundOn?'🔊 有聲啦，揀遊戲玩啦！':'▶️ 🔊 撳我開始，有聲玩！')+'</button><div class="top"><span>⭐ '+state.stars+' 粒星，揀個遊戲玩啦</span><button class="btn" id="parentBtn">家長</button></div><div class="grid">';
  for(var i=0;i<GAMES.length;i++)h+='<button class="card" data-game="'+GAMES[i].id+'"><span class="ic">'+GAMES[i].ic+'</span>'+GAMES[i].name+'</button>';
  h+='</div><div class="friends">我嘅朋友：';
  for(var j=0;j<FRIENDS.length;j++)h+='<span class="f'+(j<state.unlocked?"":" locked")+'" title="'+FRIENDS[j][1]+'">'+FRIENDS[j][0]+'</span>';
@@ -100,7 +115,77 @@ function home(){
  document.getElementById("startBtn").onclick=function(){soundOn=true;var b=document.getElementById("startBtn");if(b)b.innerHTML="🔊 有聲啦，揀遊戲玩啦！";newVoice();speak(pick(WELCOME),true,sayEl());};
 }
 function stopTimer(){if(timerId){clearInterval(timerId);timerId=null;}}
-var firstQ=false;function startGame(id){cur=id;sessionStart=new Date().getTime();firstQ=true;nextQ();}
+function stopMini(){if(miniTimer){clearInterval(miniTimer);miniTimer=null;}miniState=null;}
+var firstQ=false;
+function startGame(id){stopMini();cur=id;sessionStart=new Date().getTime();firstQ=true;
+ if(id==="plane"&&state.stars<5){lockedPage("✈️ 飛機大冒險","儲夠 5 粒星就可以玩，而家有 "+state.stars+" 粒星。");return;}
+ if(id==="mole"&&state.stars<10){lockedPage("🐹 打地鼠","儲夠 10 粒星就可以玩，而家有 "+state.stars+" 粒星。");return;}
+ if(id==="place"){placeVideo();return;}
+ if(id==="plane"){planeGame();return;}
+ if(id==="mole"){moleGame();return;}
+ nextQ();}
+function lockedPage(title,msg){app.innerHTML=header(msg)+'<div class="stage"><div class="bigicon">🔒</div><div class="q">'+esc(title)+'</div></div>'+buddyHTML();bindHeader(msg);speak(msg,false,qEl());}
+function placeVideo(){var q="先睇片跟讀地名啦";
+ var h=header(q)+'<div class="stage videostage"><video class="placevideo" controls playsinline preload="metadata" src="place-names.mp4"></video><div class="answers">';
+ for(var i=0;i<PLACES.length;i++)h+='<button class="ans placebtn" data-p="'+PLACES[i]+'">'+PLACES[i]+'</button>';
+ h+='</div><button class="startbtn" id="quizBtn">開始答問題 ▶</button></div>'+buddyHTML();
+ app.innerHTML=h;bindHeader(q);
+ var bs=app.getElementsByClassName("placebtn");
+ for(var j=0;j<bs.length;j++)(function(el){el.onclick=function(){soundOn=true;speak(el.getAttribute("data-p"),true,qEl());};})(bs[j]);
+ document.getElementById("quizBtn").onclick=function(){firstQ=false;nextQ();};
+ speak(q,false,qEl());}
+function wordOpts(list,idx,field){var out=[list[idx][field]],guard=0;
+ while(out.length<3&&guard++<100){var v=list[rnd(list.length)][field];if(out.indexOf(v)<0)out.push(v);}
+ return shuffle(out);}
+function textAnswers(opts){var h='<div class="answers">';
+ for(var i=0;i<opts.length;i++)h+='<button class="ans textans" data-v="'+esc(opts[i])+'">'+esc(opts[i])+'</button>';
+ return h+"</div>";}
+function bindTextAnswers(correct){var bs=app.getElementsByClassName("textans");
+ for(var i=0;i<bs.length;i++)(function(el){el.onclick=function(){
+  if(el.getAttribute("data-v")===correct)right();else wrong(el);};})(bs[i]);}
+function finishMini(score,label){stopMini();var g=state.games[cur];
+ g.right+=score;g.total+=Math.max(score,1);state.stars+=3;state.totalTime+=30;save();effect(true);
+ var msg=label+"完成啦，你得到 "+score+" 分，獎你 3 粒星！";
+ app.innerHTML=header(msg)+'<div class="stage"><div class="bigicon">🏆</div><button class="startbtn" id="againBtn">再玩一次</button><button class="btn" id="home2Btn">🏠 主頁</button></div>'+buddyHTML();
+ bindHeader(msg);speak(msg,false,qEl());
+ document.getElementById("againBtn").onclick=function(){startGame(cur);};
+ document.getElementById("home2Btn").onclick=home;}
+function planeGame(){var q="撳左右掣，幫飛機收集星星，避開雲啦";
+ app.innerHTML=header(q)+'<div class="stage"><div class="sky" id="sky"><div class="plane" id="plane">✈️</div></div><div class="answers"><button class="ans" id="leftBtn">⬅️</button><span class="miniscore" id="miniScore">⭐ 0</span><button class="ans" id="rightBtn">➡️</button></div></div>'+buddyHTML();
+ bindHeader(q);speak(q,false,qEl());
+ miniState={x:45,score:0,left:30,items:[]};
+ document.getElementById("leftBtn").onclick=function(){miniState.x=Math.max(0,miniState.x-12);};
+ document.getElementById("rightBtn").onclick=function(){miniState.x=Math.min(88,miniState.x+12);};
+ var sky=document.getElementById("sky"),tick=0;
+ miniTimer=setInterval(function(){if(!miniState||!document.getElementById("sky")){stopMini();return;}
+  tick++;var plane=document.getElementById("plane");plane.style.left=miniState.x+"%";
+  if(tick%8===0){var el=document.createElement("span");var cloud=Math.random()<0.3;
+   el.className="fallitem";el.innerHTML=cloud?"☁️":"⭐";el.style.left=rnd(90)+"%";el.style.top="-40px";
+   sky.appendChild(el);miniState.items.push({el:el,y:-10,cloud:cloud,x:parseInt(el.style.left,10)});}
+  for(var i=miniState.items.length-1;i>=0;i--){var it=miniState.items[i];it.y+=4;it.el.style.top=it.y+"%";
+   if(it.y>82&&Math.abs(it.x-miniState.x)<13){if(it.cloud)miniState.score=Math.max(0,miniState.score-1);else miniState.score++;
+    document.getElementById("miniScore").innerHTML="⭐ "+miniState.score;
+    sky.removeChild(it.el);miniState.items.splice(i,1);}
+   else if(it.y>105){sky.removeChild(it.el);miniState.items.splice(i,1);}}
+  if(tick%10===0){miniState.left--;var t=document.getElementById("timer");if(t)t.innerHTML="⏱ "+miniState.left+"秒";}
+  if(miniState.left<=0){var sc=miniState.score;finishMini(sc,"飛機大冒險");}
+ },100);}
+function moleGame(){var q="地鼠出嚟就輕輕敲佢啦";
+ var h=header(q)+'<div class="stage"><div class="miniscore" id="miniScore">🐹 0</div><div class="moles">';
+ for(var i=0;i<9;i++)h+='<button class="hole" data-i="'+i+'">🕳️</button>';
+ h+='</div></div>'+buddyHTML();app.innerHTML=h;bindHeader(q);speak(q,false,qEl());
+ miniState={score:0,left:30,active:-1};
+ var holes=app.getElementsByClassName("hole");
+ for(var j=0;j<holes.length;j++)(function(el){el.onclick=function(){
+  if(miniState&&parseInt(el.getAttribute("data-i"),10)===miniState.active){
+   miniState.score++;miniState.active=-1;el.innerHTML="⭐";
+   document.getElementById("miniScore").innerHTML="🐹 "+miniState.score;}};})(holes[j]);
+ var tick=0;miniTimer=setInterval(function(){if(!miniState){return;}tick++;
+  if(tick%9===0){for(var k=0;k<holes.length;k++)holes[k].innerHTML="🕳️";
+   miniState.active=rnd(9);holes[miniState.active].innerHTML="🐹";}
+  if(tick%10===0){miniState.left--;var t=document.getElementById("timer");if(t)t.innerHTML="⏱ "+miniState.left+"秒";}
+  if(miniState.left<=0){var sc=miniState.score;finishMini(sc,"打地鼠");}
+ },100);}
 function header(qtext){
  var g=state.games[cur];
  var h='<div class="top"><button class="btn" id="homeBtn">🏠 主頁</button><span>第 '+g.level+' 級</span><span id="timer">⏱ 0分00秒</span><button class="btn speakbig" id="speakBtn">🔊 再聽</button></div>';
@@ -176,6 +261,30 @@ function nextQ(){
    body='<div class="stage"><div class="items">';
    for(var k=0;k<all.length;k++)body+='<span class="item">'+all[k]+"</span>";
    body+="</div></div>"+answersHTML(optsFor(correct,10));
+ }else if(cur==="chinese"||cur==="english"||cur==="place"){
+   var list=cur==="chinese"?CHINESE:(cur==="english"?ENGLISH:null);
+   if(cur==="place"){
+     correct=PLACES[rnd(PLACES.length)];q="聽聲揀地名："+correct;
+     var popts=[correct];while(popts.length<3){var pv=pick(PLACES);if(popts.indexOf(pv)<0)popts.push(pv);}
+     body='<div class="stage"><div class="bigicon">🔊</div></div>'+textAnswers(shuffle(popts));
+   }else{
+     var idx=rnd(list.length),mode=rnd(3),item=list[idx];
+     if(cur==="english"&&mode===2){
+       var letters="abcdefghijklmnopqrstuvwxyz",li=rnd(26);
+       correct=letters.charAt(li);q="邊個係細楷 "+letters.charAt(li).toUpperCase()+" 呀";
+       var lopts=[correct];while(lopts.length<3){var lv=letters.charAt(rnd(26));if(lopts.indexOf(lv)<0)lopts.push(lv);}
+       body='<div class="stage"><div class="bigword">'+letters.charAt(li).toUpperCase()+'</div></div>'+textAnswers(shuffle(lopts));
+     }else if(mode===0){
+       correct=item[1];q=cur==="chinese"?("邊個字係呢幅圖呀"):"邊個英文詞係呢幅圖呀";
+       body='<div class="stage"><div class="bigicon">'+item[0]+'</div></div>'+textAnswers(wordOpts(list,idx,1));
+     }else if(mode===1){
+       correct=item[1];q=cur==="chinese"?("聽聲揀字："+item[1]):("聽聲揀英文詞："+item[1]);
+       body='<div class="stage"><div class="bigicon">🔊</div></div>'+textAnswers(wordOpts(list,idx,1));
+     }else{
+       correct=item[0];q="邊幅圖係「"+item[1]+"」呀";
+       body='<div class="stage"><div class="bigword">'+esc(item[1])+'</div></div>'+textAnswers(wordOpts(list,idx,0));
+     }
+   }
  }else{ /* glance */
    if(g.level===1&&Math.random()<0.6){
      correct=1+rnd(6);q=pick(QPHRASE.glance);
@@ -200,21 +309,23 @@ function nextQ(){
    var boxes=app.getElementsByClassName("box");
    for(var b2=0;b2<boxes.length;b2++)(function(el){el.onclick=function(){
      if(parseInt(el.getAttribute("data-v"),10)===correct)right();else wrong(el);};})(boxes[b2]);
- }else bindAnswers(correct);
+ }else if(cur==="chinese"||cur==="english"||cur==="place")bindTextAnswers(String(correct));
+ else bindAnswers(correct);
  startAt=new Date().getTime();
  if(firstQ){firstQ=false;var full=gameIntro(cur)+"。"+q;
    /* 重綁再聽掣，讀返成段跟讀 */
    document.getElementById("speakBtn").onclick=function(){soundOn=true;speak(full,true,qEl());};
-   speak(full,false,qEl());}else speak(q,false,qEl());
+   speak(full,false,qEl());}else if(cur==="english"&&q.indexOf("聽聲")===0)speak(String(correct),false,qEl(),"en");
+ else speak(q,false,qEl());
 }
 var answered=false;
 function right(){
  if(answered)return;answered=true;
  var g=state.games[cur],secs=(new Date().getTime()-startAt)/1000;
- g.right++;g.total++;g.times.push(Math.round(secs*10)/10);g.streakWrong=0;
+ g.right++;g.total++;g.times.push(Math.round(secs*10)/10);g.streakWrong=0;g.streakRight=(g.streakRight||0)+1;state.stars++;
  var gain=(secs<=8)?2:1;g.bar=Math.min(6,g.bar+gain);
  state.totalTime+=Math.round(secs);
- var praiseText=pick(PRAISE);
+ var praiseText=g.streakRight>=3?("連續答啱"+g.streakRight+"題，好叻呀！"):pick(PRAISE);
  setSay(praiseText,"jump");speak(praiseText,false,sayEl());
  effect(false);
  var full=g.bar>=6;
@@ -227,7 +338,7 @@ function right(){
  setTimeout(function(){answered=false;nextQ();},full?2600:1400);
 }
 function wrong(el){
- var g=state.games[cur];g.total++;g.streakWrong++;
+ var g=state.games[cur];g.total++;g.streakWrong++;g.streakRight=0;
  if(g.streakWrong>=3){g.streakWrong=0;if(g.level>1)g.level--;}
  save();var cheerText=pick(CHEER);
  setSay(cheerText,"shake");speak(cheerText,false,sayEl());

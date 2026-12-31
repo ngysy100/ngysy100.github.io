@@ -93,3 +93,21 @@ td,th{padding:5px;border-bottom:1px solid #eee;text-align:center}
  .ten{width:220px}.cell{height:40px;font-size:28px;line-height:40px}
  .dice{width:110px;height:110px}
 }
+
+/* v7 認字、地名、獎勵遊戲 */
+.card{width:22%;max-width:150px;margin:4px;padding:7px 2px;font-size:16px}
+.card .ic{font-size:42px}
+.bigicon{font-size:110px;line-height:1.1;text-align:center}
+.bigword{font-size:76px;font-weight:bold;color:#d6336c;text-align:center}
+.textans{min-width:96px}
+.placevideo{width:96%;max-width:760px;max-height:52vh;background:#000;border-radius:16px}
+.videostage{justify-content:flex-start;overflow:hidden}
+.videostage .startbtn{margin:4px auto;padding:10px;font-size:22px}
+.placebtn{font-size:26px;min-height:52px}
+.sky{position:relative;width:96%;height:52vh;min-height:260px;background:linear-gradient(180deg,#bde7ff,#e8f9ff);border:3px solid #8fd0ff;border-radius:20px;overflow:hidden}
+.plane{position:absolute;bottom:8px;left:45%;font-size:58px;-webkit-transition:left .15s;transition:left .15s}
+.fallitem{position:absolute;font-size:42px}
+.miniscore{font-size:30px;font-weight:bold;align-self:center;padding:0 14px}
+.moles{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;width:420px;max-width:94%}
+.hole{width:31%;height:104px;margin:1%;font-size:58px;background:#c8f2c8;border:3px solid #7bc47f}
+@media (max-height:600px){.card .ic{font-size:28px}.card{font-size:13px;padding:4px 1px}.bigicon{font-size:72px}.bigword{font-size:52px}.placevideo{max-height:42vh}.sky{height:44vh;min-height:200px}.hole{height:72px;font-size:42px}}
